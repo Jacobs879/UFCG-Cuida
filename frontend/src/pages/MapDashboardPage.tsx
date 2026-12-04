@@ -1,0 +1,305 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Filter,
+  List,
+  Map as MapIcon,
+  MapPin,
+  Plus,
+  ThumbsUp,
+} from 'lucide-react';
+import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import type {
+  CampusCode,
+  ReportCategoryCode,
+  ReportItem,
+  ReportStatusCode,
+} from '../types';
+import { FoliumMapFrame } from '../components/FoliumMapFrame';
+import { StatusBadge } from '../components/StatusBadge';
+import { CategoryIcon } from '../components/CategoryIcon';
+
+interface MapDashboardPageProps {
+  onOpenNewReport: () => void;
+  onSelectReport: (id: number) => void;
+  refreshSignal: number;
+}
+
+export function MapDashboardPage({
+  onOpenNewReport,
+  onSelectReport,
+  refreshSignal,
+}: MapDashboardPageProps) {
+  const { metadata } = useAuth();
+  const [campus, setCampus] = useState<CampusCode | ''>('CAMPINA_GRANDE');
+  const [category, setCategory] = useState<ReportCategoryCode | ''>('');
+  const [status, setStatus] = useState<ReportStatusCode | ''>('');
+  const [sortBy, setSortBy] = useState<'recent' | 'relevance'>('recent');
+
+  const [reports, setReports] = useState<ReportItem[]>([]);
+  const [loadingReports, setLoadingReports] = useState(true);
+  const [reportsError, setReportsError] = useState<string | null>(null);
+
+  const [mapHtml, setMapHtml] = useState<string | null>(null);
+  const [loadingMap, setLoadingMap] = useState(true);
+  const [mapError, setMapError] = useState<string | null>(null);
+
+  const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
+
+  const loadData = useCallback(async () => {
+    setLoadingReports(true);
+    setReportsError(null);
+    setLoadingMap(true);
+    setMapError(null);
+
+    const filterParams = { campus, category, status };
+
+    const reportsPromise = api
+      .listReports({ ...filterParams, sortBy })
+      .then(setReports)
+      .catch((err: Error) => setReportsError(err.message))
+      .finally(() => setLoadingReports(false));
+
+    const mapPromise = api
+      .fetchReportsMapHtml(filterParams)
+      .then(setMapHtml)
+      .catch((err: Error) => {
+        setMapHtml(null);
+        setMapError(err.message);
+      })
+      .finally(() => setLoadingMap(false));
+
+    await Promise.all([reportsPromise, mapPromise]);
+  }, [campus, category, status, sortBy]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData, refreshSignal]);
+
+  const handleToggleSupport = async (e: React.MouseEvent, reportId: number) => {
+    e.stopPropagation();
+    try {
+      const updated = await api.toggleSupport(reportId);
+      setReports((prev) =>
+        prev.map((item) =>
+          item.id === reportId
+            ? {
+                ...item,
+                supportCount: updated.supportCount,
+                supportedByCurrentUser: updated.supportedByCurrentUser,
+              }
+            : item
+        )
+      );
+    } catch {
+      // Silencioso no card rapido; modal exibe erro detalhado.
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+            Mapa de Ocorrências
+          </h1>
+          <p className="text-xs text-slate-500 sm:text-sm">
+            Explore problemas relatados no campus ou clique em um marcador para apoiar e ver
+            detalhes.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenNewReport}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-ufcg-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-ufcg-800"
+        >
+          <Plus className="h-4 w-4" />
+          Relatar problema
+        </button>
+      </div>
+
+      {/* Barra de filtros (RF-06 e RF-09) */}
+      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-600">
+            <Filter className="h-3.5 w-3.5" /> Campus
+          </label>
+          <select
+            value={campus}
+            onChange={(e) => setCampus(e.target.value as CampusCode | '')}
+            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="">Todos os campi</option>
+            {metadata?.campuses.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Categoria</label>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value as ReportCategoryCode | '')}
+            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="">Todas as categorias</option>
+            {metadata?.categories.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Situação</label>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value as ReportStatusCode | '')}
+            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="">Todas as situações</option>
+            {metadata?.statuses.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-600">Ordenar lista</label>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'recent' | 'relevance')}
+            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="recent">Mais recentes (RF-09)</option>
+            <option value="relevance">Mais apoiados ("Eu também")</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Alternador mobile Mapa vs Lista */}
+      <div className="flex rounded-xl border border-slate-200 bg-white p-1 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileView('map')}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold ${
+            mobileView === 'map' ? 'bg-ufcg-700 text-white' : 'text-slate-600'
+          }`}
+        >
+          <MapIcon className="h-4 w-4" /> Mapa Interativo
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileView('list')}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold ${
+            mobileView === 'list' ? 'bg-ufcg-700 text-white' : 'text-slate-600'
+          }`}
+        >
+          <List className="h-4 w-4" /> Lista ({reports.length})
+        </button>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div
+          className={`lg:col-span-7 ${mobileView === 'map' ? 'block' : 'hidden lg:block'}`}
+        >
+          <FoliumMapFrame
+            title="Mapa interativo de ocorrências UFCG Cuida"
+            html={mapHtml}
+            loading={loadingMap}
+            error={mapError}
+            heightClass="h-[520px]"
+            onSelectReport={onSelectReport}
+          />
+        </div>
+
+        <div
+          className={`space-y-3 lg:col-span-5 ${
+            mobileView === 'list' ? 'block' : 'hidden lg:block'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-800">
+              Relatos recentes ({reports.length})
+            </h2>
+            {reports.length === 0 && !loadingReports && (
+              <span className="text-xs text-slate-500">Nenhuma ocorrência no filtro</span>
+            )}
+          </div>
+
+          {reportsError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              {reportsError}
+            </div>
+          )}
+
+          <div className="max-h-[484px] space-y-3 overflow-y-auto pr-1">
+            {loadingReports ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+                Carregando ocorrências...
+              </div>
+            ) : reports.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                <p className="text-sm font-semibold text-slate-700">
+                  Não há ocorrências para os filtros selecionados.
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Ajuste os filtros acima ou registre um novo problema no campus.
+                </p>
+              </div>
+            ) : (
+              reports.map((report) => (
+                <div
+                  key={report.id}
+                  onClick={() => onSelectReport(report.id)}
+                  className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-ufcg-600/50 hover:shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <StatusBadge status={report.status} label={report.statusLabel} />
+                    <button
+                      type="button"
+                      onClick={(e) => handleToggleSupport(e, report.id)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                        report.supportedByCurrentUser
+                          ? 'border-ufcg-600 bg-ufcg-50 text-ufcg-700'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <ThumbsUp className="h-3.5 w-3.5" />
+                      <span>{report.supportCount}</span>
+                    </button>
+                  </div>
+
+                  <h3 className="mt-2.5 text-sm font-bold text-slate-900">{report.title}</h3>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                    <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                      <CategoryIcon category={report.category} className="h-3.5 w-3.5" />
+                      {report.categoryLabel}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                      {report.locationDetail || report.campusLabel}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-400">
+                    <span>Por: {report.authorDisplayName}</span>
+                    <span>{new Date(report.createdAt).toLocaleDateString('pt-BR')}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
