@@ -112,7 +112,10 @@ assert OnlyTriageChangesStatus {
 -- Garante que o autor sempre possui notificacao para mudancas no seu relato
 assert AuthorAlwaysNotified {
     all r: Report, sc: r.history |
-        some n: Notification | n.recipient = r.author and n.report = r
+        some n: Notification |
+            n.recipient = r.author and
+            n.report = r and
+            n.targetStatus = sc.newStatus
 }
 
 -- Garante que a lista de apoiadores e um conjunto (sem votos duplicados por usuario)
