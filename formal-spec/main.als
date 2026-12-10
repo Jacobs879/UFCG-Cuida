@@ -1,51 +1,11 @@
 module ufcg_cuida
 
+open modules/campus
+open modules/notification
+open modules/report
+open modules/status
+open modules/user  
 open util/boolean
-
--- Dominios e tipos basicos
-sig InstitutionalEmail {}
-sig Name {}
-
-abstract sig Role {}
-one sig UserRole, TriageRole extends Role {}
-
-abstract sig Campus {}
-one sig CampinaGrande, Cajazeiras, Sousa, Patos, Cuite, Sume, Pombal extends Campus {}
-
-abstract sig Category {}
-one sig BanheirosHigiene, Iluminacao, AguaInstalacoes, Equipamentos, Acessibilidade, EstruturaMobiliario extends Category {}
-
-abstract sig Status {}
-one sig Recebido, EmAnalise, Encaminhado, Resolvido, Rejeitado extends Status {}
-
--- Entidades principais do dominio
-sig User {
-    email: one InstitutionalEmail,
-    firstName: one Name,
-    role: one Role
-}
-
-sig StatusChange {
-    actor: one User,
-    newStatus: one Status
-}
-
-sig Report {
-    author: one User,
-    campus: one Campus,
-    category: one Category,
-    status: one Status,
-    showFirstName: one Bool,
-    publicAuthor: lone Name,
-    supporters: set User,
-    history: set StatusChange
-}
-
-sig Notification {
-    recipient: one User,
-    report: one Report,
-    targetStatus: one Status
-}
 
 -- Fatos (invariantes de negocio e LGPD)
 
