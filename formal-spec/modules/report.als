@@ -17,5 +17,5 @@ sig Report {
     showFirstName: one Bool,
     publicAuthor: lone Name,
     supporters: set User,
-    history: set StatusChange
+    history: seq StatusChange
 }

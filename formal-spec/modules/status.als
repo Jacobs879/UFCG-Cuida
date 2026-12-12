@@ -11,3 +11,9 @@ sig StatusChange {
     newStatus: one Status
 }
 
+pred CanTransition[from, to: Status] {
+    (from = Recebido and to = EmAnalise) or
+    (from = EmAnalise and to in Encaminhado + Resolvido + Rejeitado) or
+    (from = Encaminhado and to in Resolvido + Rejeitado)
+}
+
