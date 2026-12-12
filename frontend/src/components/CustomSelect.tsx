@@ -195,7 +195,7 @@ export function CustomSelect<T extends string>({
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
-          className={`absolute left-0 right-0 ${dropUp ? 'bottom-full mb-1.5' : 'mt-1.5'} max-h-64min-w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg`}
+          className={`absolute left-0 right-0 ${dropUp ? 'bottom-full mb-1.5' : 'mt-1.5'} max-h-64 min-w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg`}
         >
           {options.map((option, index) => {
             const isSelected = option.value === value;
