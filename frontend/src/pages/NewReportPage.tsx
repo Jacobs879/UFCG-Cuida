@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  Camera,
   CheckCircle2,
   MapPin,
   Send,
@@ -10,7 +9,7 @@ import {
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { FoliumMapFrame } from '../components/FoliumMapFrame';
-import { compressImageFile } from '../utils/imageCompressor';
+import { PhotoUploadBox, type PhotoUploadData } from '../components/PhotoUploadBox';
 import type { CampusCode, ReportCategoryCode, ReportItem } from '../types';
 
 interface NewReportPageProps {
@@ -32,7 +31,7 @@ export function NewReportPage({
   const [locationDetail, setLocationDetail] = useState('');
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
-  const [photoData, setPhotoData] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<PhotoUploadData | null>(null);
   const [showFirstName, setShowFirstName] = useState(false);
 
   const [pickerHtml, setPickerHtml] = useState<string | null>(null);
@@ -65,22 +64,6 @@ export function NewReportPage({
       .catch(() => setSimilarReports([]));
   }, [campus, category, latitude, longitude]);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setError(null);
-    setCompressingPhoto(true);
-    try {
-      const compressed = await compressImageFile(file);
-      setPhotoData(compressed);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Arquivo de imagem inválido.');
-      setPhotoData(null);
-    } finally {
-      setCompressingPhoto(false);
-    }
-  };
-
   const handleUseCampusCenter = () => {
     const found = metadata?.campuses.find((c) => c.value === campus);
     if (found) {
@@ -108,7 +91,7 @@ export function NewReportPage({
         latitude,
         longitude,
         locationDetail: locationDetail || undefined,
-        photoData,
+        photoData: photo?.dataUrl ?? null,
         showFirstName,
       });
       onCreated();
@@ -120,7 +103,7 @@ export function NewReportPage({
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Relatar problema</h1>
@@ -147,214 +130,185 @@ export function NewReportPage({
         onSubmit={handleSubmit}
         className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Campus *
-            </label>
-            <select
-              value={campus}
-              onChange={(e) => {
-                setCampus(e.target.value as CampusCode);
-                setLatitude(null);
-                setLongitude(null);
-              }}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
-            >
-              {metadata?.campuses.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Categoria *
-            </label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value as ReportCategoryCode)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
-            >
-              {metadata?.categories.map((cat) => (
-                <option key={cat.value} value={cat.value}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Título do problema *
-            </label>
-            <input
-              type="text"
-              required
-              minLength={4}
-              maxLength={140}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex.: Banheiro sem sabonete no Bloco CN"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ufcg-600 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Prédio ou área (opcional)
-            </label>
-            <input
-              type="text"
-              maxLength={160}
-              value={locationDetail}
-              onChange={(e) => setLocationDetail(e.target.value)}
-              placeholder="Ex.: Bloco CAA - 2º andar"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ufcg-600 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
-            Descrição adicional (opcional)
-          </label>
-          <textarea
-            rows={3}
-            maxLength={2000}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Descreva detalhes que ajudem a equipe a localizar e resolver..."
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ufcg-600 focus:outline-none"
-          />
-        </div>
-
-        {/* Mapa seletor Folium (RF-03) */}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-              <MapPin className="h-4 w-4 text-ufcg-700" />
-              Localização no mapa *
-            </label>
-            <div className="flex items-center gap-2">
-              {latitude != null && longitude != null ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Ponto marcado ({latitude.toFixed(5)}, {longitude.toFixed(5)})
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleUseCampusCenter}
-                  className="text-xs font-semibold text-ufcg-700 hover:underline"
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          <div className="space-y-4 lg:col-span-6">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Campus *
+                </label>
+                <select
+                  value={campus}
+                  onChange={(e) => {
+                    setCampus(e.target.value as CampusCode);
+                    setLatitude(null);
+                    setLongitude(null);
+                  }}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
                 >
-                  Usar centro do campus
-                </button>
-              )}
-            </div>
-          </div>
+                  {metadata?.campuses.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <FoliumMapFrame
-            title="Seletor de ponto no mapa Folium"
-            html={pickerHtml}
-            loading={loadingPicker}
-            error={pickerError}
-            heightClass="h-[320px]"
-            onPickLocation={(lat, lng) => {
-              setLatitude(lat);
-              setLongitude(lng);
-            }}
-          />
-        </div>
-
-        {similarReports.length > 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
-              <AlertTriangle className="h-4 w-4" />
-              <span>
-                Encontramos {similarReports.length} relato(s) parecidos próximos deste ponto!
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-amber-800">
-              Você pode apoiar com "Eu também" em vez de criar um chamado duplicado:
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {similarReports.map((sim) => (
-                <button
-                  key={sim.id}
-                  type="button"
-                  onClick={() => onSelectExistingReport(sim.id)}
-                  className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Categoria *
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as ReportCategoryCode)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
                 >
-                  {sim.title} ({sim.supportCount} apoios)
-                </button>
-              ))}
+                  {metadata?.categories.map((cat) => (
+                    <option key={cat.value} value={cat.value}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
-        )}
 
-        {/* Anexo de foto com reducao (RF-04 / RNF/PER-07) */}
-        <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-            <Camera className="h-4 w-4 text-ufcg-700" />
-            Anexar foto (opcional — reduzida automaticamente antes do envio)
-          </label>
-          <p className="text-[11px] text-amber-800">
-            <b>Aviso de privacidade (RF-04):</b> não fotografe pessoas, documentos ou rostos.
-            Registre apenas o local ou equipamento afetado.
-          </p>
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={handleFileChange}
-            className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-ufcg-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ufcg-700 hover:file:bg-ufcg-100"
-          />
-          {compressingPhoto && (
-            <p className="text-xs text-slate-500">Reduzindo imagem para envio rápido...</p>
-          )}
-          {photoData && (
-            <div className="flex items-center gap-3 pt-1">
-              <img
-                src={photoData}
-                alt="Prévia da foto comprimida"
-                className="h-20 w-28 rounded-lg border border-slate-200 object-cover"
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Título do problema *
+              </label>
+              <input
+                type="text"
+                required
+                minLength={4}
+                maxLength={140}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Ex.: Banheiro sem sabonete no Bloco CN"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ufcg-600 focus:outline-none"
               />
-              <button
-                type="button"
-                onClick={() => setPhotoData(null)}
-                className="text-xs font-semibold text-red-600 hover:underline"
-              >
-                Remover foto
-              </button>
             </div>
-          )}
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Prédio ou área (opcional)
+              </label>
+              <input
+                type="text"
+                maxLength={160}
+                value={locationDetail}
+                onChange={(e) => setLocationDetail(e.target.value)}
+                placeholder="Ex.: Bloco CAA - 2º andar"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ufcg-600 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Descrição adicional (opcional)
+              </label>
+              <textarea
+                rows={4}
+                maxLength={2000}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Descreva detalhes que ajudem a equipe a localizar e resolver..."
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ufcg-600 focus:outline-none"
+              />
+            </div>
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3.5">
+              <input
+                type="checkbox"
+                checked={showFirstName}
+                onChange={(e) => setShowFirstName(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-ufcg-700"
+              />
+              <div className="text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+                  <ShieldCheck className="h-4 w-4 text-ufcg-700" />
+                  Mostrar meu primeiro nome no relato
+                </div>
+                <p className="mt-0.5 text-slate-500">
+                  Por padrão, seu relato é publicado como <b>Anônimo</b>. E-mail e matrícula nunca
+                  são exibidos.
+                </p>
+              </div>
+            </label>
+          </div>
+
+          <div className="space-y-4 lg:col-span-6">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <MapPin className="h-4 w-4 text-ufcg-700" />
+                  Localização no mapa *
+                </label>
+                <div className="flex items-center gap-2">
+                  {latitude != null && longitude != null ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Ponto marcado ({latitude.toFixed(5)}, {longitude.toFixed(5)})
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleUseCampusCenter}
+                      className="text-xs font-semibold text-ufcg-700 hover:underline"
+                    >
+                      Usar centro do campus
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <FoliumMapFrame
+                title="Seletor de ponto no mapa Folium"
+                html={pickerHtml}
+                loading={loadingPicker}
+                error={pickerError}
+                heightClass="h-[280px] sm:h-[300px]"
+                onPickLocation={(lat, lng) => {
+                  setLatitude(lat);
+                  setLongitude(lng);
+                }}
+              />
+            </div>
+
+            {similarReports.length > 0 && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
+                  <AlertTriangle className="h-4 w-4" />
+                  <span>
+                    Encontramos {similarReports.length} relato(s) parecidos próximos deste ponto!
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-amber-800">
+                  Você pode apoiar com &quot;Eu também&quot; em vez de criar um chamado duplicado:
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {similarReports.map((sim) => (
+                    <button
+                      key={sim.id}
+                      type="button"
+                      onClick={() => onSelectExistingReport(sim.id)}
+                      className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      {sim.title} ({sim.supportCount} apoios)
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <PhotoUploadBox
+              value={photo}
+              onChange={setPhoto}
+              onProcessingChange={setCompressingPhoto}
+            />
+          </div>
         </div>
 
-        {/* Opcao de anonimato (RF-05, RNF/SEG-05) */}
-        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3.5">
-          <input
-            type="checkbox"
-            checked={showFirstName}
-            onChange={(e) => setShowFirstName(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-ufcg-700"
-          />
-          <div className="text-xs">
-            <div className="flex items-center gap-1.5 font-semibold text-slate-800">
-              <ShieldCheck className="h-4 w-4 text-ufcg-700" />
-              Mostrar meu primeiro nome no relato
-            </div>
-            <p className="mt-0.5 text-slate-500">
-              Por padrão, seu relato é publicado como <b>Anônimo</b>. E-mail e matrícula nunca
-              são exibidos.
-            </p>
-          </div>
-        </label>
-
-        <div className="flex justify-end gap-3">
+        <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
           <button
             type="button"
             onClick={onCancel}
