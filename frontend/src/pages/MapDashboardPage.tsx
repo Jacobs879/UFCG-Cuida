@@ -5,6 +5,7 @@ import {
   Map as MapIcon,
   MapPin,
   Plus,
+  Search,
   ThumbsUp,
 } from 'lucide-react';
 import { api } from '../services/api';
@@ -35,6 +36,7 @@ export function MapDashboardPage({
   const [category, setCategory] = useState<ReportCategoryCode | ''>('');
   const [status, setStatus] = useState<ReportStatusCode | ''>('');
   const [sortBy, setSortBy] = useState<'recent' | 'relevance'>('recent');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [loadingReports, setLoadingReports] = useState(true);
@@ -46,21 +48,26 @@ export function MapDashboardPage({
 
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
 
-  const loadData = useCallback(async () => {
+  const loadReports = useCallback(async () => {
     setLoadingReports(true);
     setReportsError(null);
+
+    const filterParams = { campus, category, status };
+
+    await api
+      .listReports({ ...filterParams, sortBy })
+      .then(setReports)
+      .catch((err: Error) => setReportsError(err.message))
+      .finally(() => setLoadingReports(false));
+  }, [campus, category, status, sortBy]);
+
+  const loadMap = useCallback(async () => {
     setLoadingMap(true);
     setMapError(null);
 
     const filterParams = { campus, category, status };
 
-    const reportsPromise = api
-      .listReports({ ...filterParams, sortBy })
-      .then(setReports)
-      .catch((err: Error) => setReportsError(err.message))
-      .finally(() => setLoadingReports(false));
-
-    const mapPromise = api
+    await api
       .fetchReportsMapHtml(filterParams)
       .then(setMapHtml)
       .catch((err: Error) => {
@@ -68,13 +75,23 @@ export function MapDashboardPage({
         setMapError(err.message);
       })
       .finally(() => setLoadingMap(false));
-
-    await Promise.all([reportsPromise, mapPromise]);
-  }, [campus, category, status, sortBy]);
+  }, [campus, category, status]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData, refreshSignal]);
+    void loadReports();
+  }, [loadReports, refreshSignal]);
+
+  useEffect(() => {
+    void loadMap();
+  }, [loadMap, refreshSignal]);
+
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+  const filteredReports = reports.filter((report) =>
+    [report.title, report.locationDetail, report.description].some((value) =>
+      value?.toLowerCase().includes(normalizedSearchQuery)
+    )
+  );
+  const hasClearableFilters = Boolean(category || status || searchQuery.trim());
 
   const handleToggleSupport = async (e: React.MouseEvent, reportId: number) => {
     e.stopPropagation();
@@ -202,7 +219,7 @@ export function MapDashboardPage({
             mobileView === 'list' ? 'bg-ufcg-700 text-white' : 'text-slate-600'
           }`}
         >
-          <List className="h-4 w-4" /> Lista ({reports.length})
+          <List className="h-4 w-4" /> Lista ({filteredReports.length})
         </button>
       </div>
 
@@ -227,10 +244,37 @@ export function MapDashboardPage({
         >
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-800">
-              Relatos recentes ({reports.length})
+              Relatos recentes ({filteredReports.length})
             </h2>
-            {reports.length === 0 && !loadingReports && (
+            {filteredReports.length === 0 && !loadingReports && (
               <span className="text-xs text-slate-500">Nenhuma ocorrência no filtro</span>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label className="relative block flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar por título, bloco ou descrição"
+                aria-label="Buscar relatos"
+                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm"
+              />
+            </label>
+            {hasClearableFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCategory('');
+                  setStatus('');
+                  setSearchQuery('');
+                }}
+                className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                Limpar filtros
+              </button>
             )}
           </div>
 
@@ -245,17 +289,19 @@ export function MapDashboardPage({
               <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
                 Carregando ocorrências...
               </div>
-            ) : reports.length === 0 ? (
+            ) : filteredReports.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
                 <p className="text-sm font-semibold text-slate-700">
-                  Não há ocorrências para os filtros selecionados.
+                  {reports.length === 0
+                    ? 'Não há ocorrências para os filtros selecionados.'
+                    : 'Nenhum relato corresponde à busca.'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   Ajuste os filtros acima ou registre um novo problema no campus.
                 </p>
               </div>
             ) : (
-              reports.map((report) => (
+              filteredReports.map((report) => (
                 <div
                   key={report.id}
                   onClick={() => onSelectReport(report.id)}
