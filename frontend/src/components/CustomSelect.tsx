@@ -20,6 +20,35 @@ interface CustomSelectProps<T extends string> {
   buttonClassName?: string;
 }
 
+/** Altura máxima do menu (max-h-64) mais o espaçamento até o botão. */
+const MENU_MAX_HEIGHT_PX = 256 + 8;
+
+/**
+ * Decide se o menu deve abrir para cima: quando não cabe abaixo do botão, seja
+ * pela borda da janela ou por um contêiner com rolagem que o cortaria (modal),
+ * e há mais espaço acima.
+ */
+function shouldDropUp(button: HTMLElement | null): boolean {
+  if (!button) return false;
+  const rect = button.getBoundingClientRect();
+  let top = 0;
+  let bottom = window.innerHeight;
+
+  for (let el = button.parentElement; el; el = el.parentElement) {
+    const { overflowY } = getComputedStyle(el);
+    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'hidden') {
+      const box = el.getBoundingClientRect();
+      top = Math.max(top, box.top);
+      bottom = Math.min(bottom, box.bottom);
+      break;
+    }
+  }
+
+  const spaceBelow = bottom - rect.bottom;
+  const spaceAbove = rect.top - top;
+  return spaceBelow < MENU_MAX_HEIGHT_PX && spaceAbove > spaceBelow;
+}
+
 export function CustomSelect<T extends string>({
   value,
   onChange,
@@ -31,6 +60,7 @@ export function CustomSelect<T extends string>({
 }: CustomSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [dropUp, setDropUp] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -76,6 +106,7 @@ export function CustomSelect<T extends string>({
 
   const openMenu = () => {
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    setDropUp(shouldDropUp(buttonRef.current));
     setOpen(true);
   };
 
@@ -164,7 +195,7 @@ export function CustomSelect<T extends string>({
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute left-0 right-0 mt-1.5 max-h-64 min-w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+          className={`absolute left-0 right-0 ${dropUp ? 'bottom-full mb-1.5' : 'mt-1.5'} max-h-64min-w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg`}
         >
           {options.map((option, index) => {
             const isSelected = option.value === value;
