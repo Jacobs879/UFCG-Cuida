@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar, type ActiveTab } from './components/Navbar';
@@ -7,9 +8,12 @@ import { MapDashboardPage } from './pages/MapDashboardPage';
 import { NewReportPage } from './pages/NewReportPage';
 import { MyReportsPage } from './pages/MyReportsPage';
 import { TriagePage } from './pages/TriagePage';
+import { Toast } from './components/Toast';
 
 function MainShell() {
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const { user } = useAuth();
+
   const [activeTab, setActiveTab] = useState<ActiveTab>('map');
   const [selectedReportId, setSelectedReportId] = useState<number | null>(null);
   const [refreshSignal, setRefreshSignal] = useState(0);
@@ -18,7 +22,13 @@ function MainShell() {
     return <LoginPage />;
   }
 
-  const triggerRefresh = () => setRefreshSignal((prev) => prev + 1);
+  const showToast = (message: string) => {
+    setToastMessage(message);
+  };
+
+  const triggerRefresh = () => {
+    setRefreshSignal((prev) => prev + 1);
+  };
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -38,6 +48,7 @@ function MainShell() {
             onCreated={() => {
               triggerRefresh();
               setActiveTab('map');
+              showToast('Relato publicado com sucesso!');
             }}
             onCancel={() => setActiveTab('map')}
             onSelectExistingReport={(id) => setSelectedReportId(id)}
@@ -48,6 +59,7 @@ function MainShell() {
           <MyReportsPage
             onSelectReport={setSelectedReportId}
             refreshSignal={refreshSignal}
+            onToast={showToast}
           />
         )}
 
@@ -62,8 +74,21 @@ function MainShell() {
       <ReportDetailModal
         reportId={selectedReportId}
         onClose={() => setSelectedReportId(null)}
-        onUpdated={triggerRefresh}
+        onUpdated={(message) => {
+          triggerRefresh();
+
+          if (message) {
+            showToast(message);
+          }
+        }}
       />
+
+      {toastMessage && (
+        <Toast
+          message={toastMessage}
+          onClose={() => setToastMessage(null)}
+        />
+      )}
     </div>
   );
 }

@@ -119,7 +119,7 @@ export function MapDashboardPage({
         </button>
       </div>
 
-      {/* Barra de filtros (RF-06 e RF-09) */}
+      {/* Barra de filtros */}
       <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-600">
@@ -178,7 +178,7 @@ export function MapDashboardPage({
             onChange={(e) => setSortBy(e.target.value as 'recent' | 'relevance')}
             className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
           >
-            <option value="recent">Mais recentes (RF-09)</option>
+            <option value="recent">Mais recentes</option>
             <option value="relevance">Mais apoiados ("Eu também")</option>
           </select>
         </div>
