@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import type { ReportItem, ReportStatusCode } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { CustomSelect } from '../components/CustomSelect';
 
 interface TriagePageProps {
   onSelectReport: (id: number) => void;
@@ -48,18 +49,17 @@ export function TriagePage({ onSelectReport, refreshSignal }: TriagePageProps) {
           </p>
         </div>
 
-        <select
+        <CustomSelect
+          ariaLabel="Filtrar por situação"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as ReportStatusCode | '')}
-          className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm"
-        >
-          <option value="">Todas as situações</option>
-          {metadata?.statuses.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+          onChange={setStatusFilter}
+          options={[
+            { value: '', label: 'Todas as situações' },
+            ...(metadata?.statuses ?? []),
+          ]}
+          className="w-full shrink-0 sm:w-60"
+          buttonClassName="px-3.5 py-2"
+        />
       </div>
 
       {loading ? (

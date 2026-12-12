@@ -10,6 +10,7 @@ import {
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { FoliumMapFrame } from '../components/FoliumMapFrame';
+import { CustomSelect } from '../components/CustomSelect';
 import { compressImageFile } from '../utils/imageCompressor';
 import type { CampusCode, ReportCategoryCode, ReportItem } from '../types';
 
@@ -152,38 +153,30 @@ export function NewReportPage({
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               Campus *
             </label>
-            <select
+            <CustomSelect
+              ariaLabel="Campus"
               value={campus}
-              onChange={(e) => {
-                setCampus(e.target.value as CampusCode);
+              onChange={(value) => {
+                setCampus(value);
                 setLatitude(null);
                 setLongitude(null);
               }}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
-            >
-              {metadata?.campuses.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+              options={metadata?.campuses ?? []}
+              buttonClassName="px-3.5 py-2.5"
+            />
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               Categoria *
             </label>
-            <select
+            <CustomSelect
+              ariaLabel="Categoria"
               value={category}
-              onChange={(e) => setCategory(e.target.value as ReportCategoryCode)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
-            >
-              {metadata?.categories.map((cat) => (
-                <option key={cat.value} value={cat.value}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
+              onChange={setCategory}
+              options={metadata?.categories ?? []}
+              buttonClassName="px-3.5 py-2.5"
+            />
           </div>
         </div>
 

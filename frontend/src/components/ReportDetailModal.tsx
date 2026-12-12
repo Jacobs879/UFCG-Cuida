@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import type { ReportDetail, ReportStatusCode } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { CategoryIcon } from './CategoryIcon';
+import { CustomSelect } from './CustomSelect';
 
 interface ReportDetailModalProps {
   reportId: number | null;
@@ -240,19 +241,13 @@ export function ReportDetailModal({
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
                         Nova situação
                       </label>
-                      <select
-                        required
+                      <CustomSelect
+                        ariaLabel="Nova situação"
                         value={newStatus}
-                        onChange={(e) => setNewStatus(e.target.value as ReportStatusCode)}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                      >
-                        <option value="">Selecione...</option>
-                        {metadata?.statuses.map((st) => (
-                          <option key={st.value} value={st.value}>
-                            {st.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setNewStatus}
+                        options={metadata?.statuses ?? []}
+                        placeholder="Selecione..."
+                      />
                     </div>
                   </div>
                   <div>

@@ -18,6 +18,7 @@ import type {
 import { FoliumMapFrame } from '../components/FoliumMapFrame';
 import { StatusBadge } from '../components/StatusBadge';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { CustomSelect } from '../components/CustomSelect';
 
 interface MapDashboardPageProps {
   onOpenNewReport: () => void;
@@ -125,62 +126,54 @@ export function MapDashboardPage({
           <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-600">
             <Filter className="h-3.5 w-3.5" /> Campus
           </label>
-          <select
+          <CustomSelect
+            ariaLabel="Campus"
             value={campus}
-            onChange={(e) => setCampus(e.target.value as CampusCode | '')}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Todos os campi</option>
-            {metadata?.campuses.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+            onChange={setCampus}
+            options={[
+              { value: '', label: 'Todos os campi' },
+              ...(metadata?.campuses ?? []),
+            ]}
+          />
         </div>
 
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-600">Categoria</label>
-          <select
+          <CustomSelect
+            ariaLabel="Categoria"
             value={category}
-            onChange={(e) => setCategory(e.target.value as ReportCategoryCode | '')}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Todas as categorias</option>
-            {metadata?.categories.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+            onChange={setCategory}
+            options={[
+              { value: '', label: 'Todas as categorias' },
+              ...(metadata?.categories ?? []),
+            ]}
+          />
         </div>
 
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-600">Situação</label>
-          <select
+          <CustomSelect
+            ariaLabel="Situação"
             value={status}
-            onChange={(e) => setStatus(e.target.value as ReportStatusCode | '')}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Todas as situações</option>
-            {metadata?.statuses.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+            onChange={setStatus}
+            options={[
+              { value: '', label: 'Todas as situações' },
+              ...(metadata?.statuses ?? []),
+            ]}
+          />
         </div>
 
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-600">Ordenar lista</label>
-          <select
+          <CustomSelect
+            ariaLabel="Ordenar lista"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'recent' | 'relevance')}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="recent">Mais recentes (RF-09)</option>
-            <option value="relevance">Mais apoiados ("Eu também")</option>
-          </select>
+            onChange={setSortBy}
+            options={[
+              { value: 'recent', label: 'Mais recentes (RF-09)' },
+              { value: 'relevance', label: 'Mais apoiados ("Eu também")' },
+            ]}
+          />
         </div>
       </div>
 
