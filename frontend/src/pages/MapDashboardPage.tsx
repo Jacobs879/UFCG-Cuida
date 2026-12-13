@@ -90,11 +90,13 @@ export function MapDashboardPage({
   }, [loadMap, refreshSignal]);
 
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
-  const filteredReports = reports.filter((report) =>
-    [report.title, report.locationDetail, report.description].some((value) =>
-      value?.toLowerCase().includes(normalizedSearchQuery)
-    )
-  );
+  const filteredReports = normalizedSearchQuery
+    ? reports.filter((report) =>
+        [report.title, report.locationDetail, report.description].some((value) =>
+          value?.toLowerCase().includes(normalizedSearchQuery)
+        )
+      )
+    : reports;
   const hasClearableFilters = Boolean(category || status || searchQuery.trim());
 
   const handleToggleSupport = async (e: React.MouseEvent, reportId: number) => {
@@ -264,7 +266,7 @@ export function MapDashboardPage({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar por título, bloco ou descrição"
                 aria-label="Buscar relatos"
-                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm"
+                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-ufcg-600 focus:outline-none focus:ring-2 focus:ring-ufcg-100"
               />
             </label>
             {hasClearableFilters && (
@@ -288,7 +290,7 @@ export function MapDashboardPage({
             </div>
           )}
 
-          <div className="max-h-[484px] space-y-3 overflow-y-auto pr-1">
+          <div className="max-h-[436px] space-y-3 overflow-y-auto pr-1">
             {loadingReports ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
                 Carregando ocorrências...
