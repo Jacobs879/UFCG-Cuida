@@ -162,13 +162,13 @@ export function PhotoUploadBox({
                 <span className="text-ufcg-700 underline">clique para selecionar</span>
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
-                Comparativo automático de compressão (RNF/PER-07)
+                Redução automática de tamanho para envio rápido
               </p>
             </>
           )}
         </div>
       ) : (
-        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
