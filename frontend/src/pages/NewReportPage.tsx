@@ -130,7 +130,7 @@ export function NewReportPage({
     setError(null);
 
     if (latitude == null || longitude == null) {
-      setError('Marque o ponto exato do problema no mapa antes de enviar o relato (RF-03).');
+      setError('Marque o ponto exato do problema no mapa antes de enviar o relato.');
       return;
     }
 
@@ -161,7 +161,7 @@ export function NewReportPage({
         <div>
           <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Relatar problema</h1>
           <p className="text-xs text-slate-500 sm:text-sm">
-            Apenas categoria, título e ponto no mapa são obrigatórios (RNF/USA-03).
+            Preencha a categoria, o título e marque o local do problema no mapa.
           </p>
         </div>
         <button
@@ -381,7 +381,7 @@ export function NewReportPage({
             Anexar foto (opcional — reduzida automaticamente antes do envio)
           </label>
           <p className="text-[11px] text-amber-800">
-            <b>Aviso de privacidade (RF-04):</b> não fotografe pessoas, documentos ou rostos.
+            <b>Aviso de privacidade:</b> não fotografe pessoas, documentos ou rostos.
             Registre apenas o local ou equipamento afetado.
           </p>
           <input

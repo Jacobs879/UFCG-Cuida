@@ -44,7 +44,7 @@ export function TriagePage({ onSelectReport, refreshSignal }: TriagePageProps) {
           </h1>
           <p className="text-xs text-slate-500 sm:text-sm">
             Analise ocorrências ordenadas por relevância coletiva e atualize a situação com
-            resposta institucional (RF-08).
+            resposta institucional.
           </p>
         </div>
 
