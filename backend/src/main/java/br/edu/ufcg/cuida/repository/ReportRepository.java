@@ -1,5 +1,6 @@
 package br.edu.ufcg.cuida.repository;
 
+import br.edu.ufcg.cuida.dto.ReportSummaryResponse;
 import br.edu.ufcg.cuida.model.Campus;
 import br.edu.ufcg.cuida.model.Report;
 import br.edu.ufcg.cuida.model.ReportCategory;
@@ -36,6 +37,13 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
             ORDER BY r.createdAt DESC
             """)
     List<Report> findAllByAuthorIdOrderByCreatedAtDesc(@Param("authorId") Long authorId);
+
+    @Query("""
+            SELECT r.status AS status, COUNT(r) AS total FROM Report r
+            WHERE (:campus IS NULL OR r.campus = :campus)
+            GROUP BY r.status
+            """)
+    List<ReportSummaryResponse.StatusCount> countGroupedByStatus(@Param("campus") Campus campus);
 
     List<Report> findByCampusAndCategoryAndStatusNot(
             Campus campus,

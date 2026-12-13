@@ -8,6 +8,7 @@ import type {
   ReportDetail,
   ReportItem,
   ReportStatusCode,
+  ReportSummary,
   SupportToggleResult,
 } from '../types';
 
@@ -121,6 +122,11 @@ export const api = {
     return request(`/api/reports${qs ? `?${qs}` : ''}`);
   },
 
+  getReportsSummary(campus?: CampusCode | ''): Promise<ReportSummary> {
+    const qs = campus ? `?${new URLSearchParams({ campus }).toString()}` : '';
+    return request(`/api/reports/summary${qs}`);
+  },
+
   findSimilarReports(params: {
     campus: CampusCode;
     category: ReportCategoryCode;
@@ -174,6 +180,12 @@ export const api = {
   toggleSupport(id: number): Promise<SupportToggleResult> {
     return request(`/api/reports/${id}/support`, {
       method: 'POST',
+    });
+  },
+
+  deleteReport(id: number): Promise<void> {
+    return request(`/api/reports/${id}`, {
+      method: 'DELETE',
     });
   },
 

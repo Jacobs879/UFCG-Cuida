@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  BookOpen,
   Crosshair,
   Filter,
   List,
   Map as MapIcon,
   MapPin,
   Plus,
+  Search,
   ThumbsUp,
 } from 'lucide-react';
 import { api } from '../services/api';
@@ -15,10 +17,14 @@ import type {
   ReportCategoryCode,
   ReportItem,
   ReportStatusCode,
+  ReportSummary,
 } from '../types';
 import { FoliumMapFrame } from '../components/FoliumMapFrame';
+import { CampusGuideModal } from '../components/CampusGuideModal';
 import { StatusBadge } from '../components/StatusBadge';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { SummaryCards } from '../components/SummaryCards';
+import { CustomSelect } from '../components/CustomSelect';
 
 interface MapDashboardPageProps {
   onOpenNewReport: () => void;
@@ -32,10 +38,11 @@ export function MapDashboardPage({
   refreshSignal,
 }: MapDashboardPageProps) {
   const { metadata } = useAuth();
-  const [campus, setCampus] = useState<CampusCode | ''>('CAMPINA_GRANDE');
+  const [campus, setCampus] = useState<CampusCode>('CAMPINA_GRANDE');
   const [category, setCategory] = useState<ReportCategoryCode | ''>('');
   const [status, setStatus] = useState<ReportStatusCode | ''>('');
   const [sortBy, setSortBy] = useState<'recent' | 'relevance'>('recent');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [loadingReports, setLoadingReports] = useState(true);
@@ -45,15 +52,22 @@ export function MapDashboardPage({
   const [loadingMap, setLoadingMap] = useState(true);
   const [mapError, setMapError] = useState<string | null>(null);
 
+  const [summary, setSummary] = useState<ReportSummary | null>(null);
+  const [loadingSummary, setLoadingSummary] = useState(true);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
+  const [guideOpen, setGuideOpen] = useState(false);
   const [focus, setFocus] = useState<{ lat: number; lng: number } | null>(null);
 
   const loadReports = useCallback(async () => {
     setLoadingReports(true);
     setReportsError(null);
 
+    const filterParams = { campus, category, status };
+
     await api
-      .listReports({ campus, category, status, sortBy })
+      .listReports({ ...filterParams, sortBy })
       .then(setReports)
       .catch((err: Error) => setReportsError(err.message))
       .finally(() => setLoadingReports(false));
@@ -63,7 +77,7 @@ export function MapDashboardPage({
     void loadReports();
   }, [loadReports, refreshSignal]);
 
-  // Separado da lista: focar um relato recarrega apenas o mapa.
+  // Separado da lista: focar um relato ou alterar ordenação não mistura fluxos.
   useEffect(() => {
     let cancelled = false;
     setLoadingMap(true);
@@ -89,7 +103,7 @@ export function MapDashboardPage({
         if (!cancelled) setLoadingMap(false);
       });
 
-    // Ignora respostas antigas quando o usuario clica em varios relatos seguidos.
+    // Ignora respostas antigas quando o usuário clica em vários relatos seguidos.
     return () => {
       cancelled = true;
     };
@@ -100,6 +114,39 @@ export function MapDashboardPage({
     setFocus({ lat: report.latitude, lng: report.longitude });
     setMobileView('map');
   };
+
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+  const filteredReports = normalizedSearchQuery
+    ? reports.filter((report) =>
+        [report.title, report.locationDetail, report.description].some((value) =>
+          value?.toLowerCase().includes(normalizedSearchQuery)
+        )
+      )
+    : reports;
+  const hasClearableFilters = Boolean(category || status || searchQuery.trim());
+
+  useEffect(() => {
+    let active = true;
+    setLoadingSummary(true);
+    setSummaryError(null);
+    api
+      .getReportsSummary(campus)
+      .then((data) => {
+        if (active) setSummary(data);
+      })
+      .catch((err: Error) => {
+        if (active) {
+          setSummary(null);
+          setSummaryError(err.message);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingSummary(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [campus, refreshSignal]);
 
   const handleToggleSupport = async (e: React.MouseEvent, reportId: number) => {
     e.stopPropagation();
@@ -134,87 +181,89 @@ export function MapDashboardPage({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenNewReport}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-ufcg-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-ufcg-800"
-        >
-          <Plus className="h-4 w-4" />
-          Relatar problema
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+          >
+            <BookOpen className="h-4 w-4 text-ufcg-700" />
+            Guia do Campus
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenNewReport}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-ufcg-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-ufcg-800"
+          >
+            <Plus className="h-4 w-4" />
+            Relatar problema
+          </button>
+        </div>
       </div>
 
-      {/* Barra de filtros (RF-06 e RF-09) */}
+      <SummaryCards summary={summary} loading={loadingSummary} error={summaryError} />
+
+      {/* Barra de filtros */}
       <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-600">
             <Filter className="h-3.5 w-3.5" /> Campus
           </label>
-          <select
+          <CustomSelect
+            ariaLabel="Campus"
             value={campus}
-            onChange={(e) => {
-              setCampus(e.target.value as CampusCode | '');
+            onChange={(value) => {
+              setCampus(value);
               setFocus(null);
             }}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Todos os campi</option>
-            {metadata?.campuses.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+            options={metadata?.campuses ?? []}
+          />
         </div>
 
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-600">Categoria</label>
-          <select
+          <CustomSelect
+            ariaLabel="Categoria"
             value={category}
-            onChange={(e) => {
-              setCategory(e.target.value as ReportCategoryCode | '');
+            onChange={(value) => {
+              setCategory(value);
               setFocus(null);
             }}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Todas as categorias</option>
-            {metadata?.categories.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', label: 'Todas as categorias' },
+              ...(metadata?.categories ?? []),
+            ]}
+          />
         </div>
 
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-600">Situação</label>
-          <select
+          <CustomSelect
+            ariaLabel="Situação"
             value={status}
-            onChange={(e) => {
-              setStatus(e.target.value as ReportStatusCode | '');
+            onChange={(value) => {
+              setStatus(value);
               setFocus(null);
             }}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">Todas as situações</option>
-            {metadata?.statuses.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', label: 'Todas as situações' },
+              ...(metadata?.statuses ?? []),
+            ]}
+          />
         </div>
 
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-600">Ordenar lista</label>
-          <select
+          <CustomSelect
+            ariaLabel="Ordenar lista"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'recent' | 'relevance')}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="recent">Mais recentes (RF-09)</option>
-            <option value="relevance">Mais apoiados ("Eu também")</option>
-          </select>
+            onChange={setSortBy}
+            options={[
+              { value: 'recent', label: 'Mais recentes' },
+              { value: 'relevance', label: 'Mais apoiados ("Eu também")' },
+            ]}
+          />
         </div>
       </div>
 
@@ -236,7 +285,7 @@ export function MapDashboardPage({
             mobileView === 'list' ? 'bg-ufcg-700 text-white' : 'text-slate-600'
           }`}
         >
-          <List className="h-4 w-4" /> Lista ({reports.length})
+          <List className="h-4 w-4" /> Lista ({filteredReports.length})
         </button>
       </div>
 
@@ -270,10 +319,38 @@ export function MapDashboardPage({
         >
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-800">
-              Relatos recentes ({reports.length})
+              Relatos recentes ({filteredReports.length})
             </h2>
-            {reports.length === 0 && !loadingReports && (
+            {filteredReports.length === 0 && !loadingReports && (
               <span className="text-xs text-slate-500">Nenhuma ocorrência no filtro</span>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label className="relative block flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar por título, bloco ou descrição"
+                aria-label="Buscar relatos"
+                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-ufcg-600 focus:outline-none focus:ring-2 focus:ring-ufcg-100"
+              />
+            </label>
+            {hasClearableFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCategory('');
+                  setStatus('');
+                  setSearchQuery('');
+                  setFocus(null);
+                }}
+                className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                Limpar filtros
+              </button>
             )}
           </div>
 
@@ -283,22 +360,24 @@ export function MapDashboardPage({
             </div>
           )}
 
-          <div className="max-h-[484px] space-y-3 overflow-y-auto pr-1">
+          <div className="max-h-[436px] space-y-3 overflow-y-auto pr-1">
             {loadingReports ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
                 Carregando ocorrências...
               </div>
-            ) : reports.length === 0 ? (
+            ) : filteredReports.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
                 <p className="text-sm font-semibold text-slate-700">
-                  Não há ocorrências para os filtros selecionados.
+                  {reports.length === 0
+                    ? 'Não há ocorrências para os filtros selecionados.'
+                    : 'Nenhum relato corresponde à busca.'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   Ajuste os filtros acima ou registre um novo problema no campus.
                 </p>
               </div>
             ) : (
-              reports.map((report) => (
+              filteredReports.map((report) => (
                 <div
                   key={report.id}
                   onClick={() => onSelectReport(report.id)}
@@ -352,6 +431,12 @@ export function MapDashboardPage({
           </div>
         </div>
       </div>
+      {guideOpen && (
+        <CampusGuideModal
+          campus={campus}
+          onClose={() => setGuideOpen(false)}
+        />
+      )}
     </div>
   );
 }

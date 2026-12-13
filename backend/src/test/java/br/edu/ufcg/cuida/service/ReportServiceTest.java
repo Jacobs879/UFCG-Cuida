@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import br.edu.ufcg.cuida.dto.CreateReportRequest;
 import br.edu.ufcg.cuida.dto.ReportDetailResponse;
 import br.edu.ufcg.cuida.dto.ReportResponse;
+import br.edu.ufcg.cuida.dto.ReportSummaryResponse;
 import br.edu.ufcg.cuida.dto.SupportToggleResponse;
 import br.edu.ufcg.cuida.dto.UpdateStatusRequest;
 import br.edu.ufcg.cuida.exception.BusinessException;
@@ -113,6 +114,46 @@ class ReportServiceTest {
         final CreateReportRequest hugePhoto = baseCreateRequest();
         hugePhoto.setPhotoData("data:image/jpeg;base64," + "A".repeat(700_005));
         assertThrows(BusinessException.class, () -> reportService.createReport(hugePhoto, 1L));
+    }
+
+    @Test
+    void shouldRejectReportOutside100MetersFromCampusPerimeter() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(student));
+
+        final CreateReportRequest farRequest = baseCreateRequest();
+        farRequest.setLatitude(-7.2190);
+        farRequest.setLongitude(-35.9088);
+
+        final BusinessException ex = assertThrows(
+                BusinessException.class, () -> reportService.createReport(farRequest, 1L));
+        assertTrue(ex.getMessage().contains("100 m"));
+    }
+
+    @Test
+    void shouldAllowAuthorAndTriageToDeleteReportAndRejectOthers() {
+        final Report report = buildReport(88L, ReportStatus.RECEBIDO, 1);
+        final AuthenticatedUser authorActor = new AuthenticatedUser(
+                1L, student.getEmail(), "Maria", UserRole.USER);
+        final AuthenticatedUser otherActor = new AuthenticatedUser(
+                99L, "outro@estudante.ufcg.edu.br", "Outro", UserRole.USER);
+        final AuthenticatedUser triageActor = new AuthenticatedUser(
+                2L, triageUser.getEmail(), "Prefeitura", UserRole.TRIAGE);
+
+        when(reportRepository.findById(88L)).thenReturn(Optional.of(report));
+        assertThrows(UnauthorizedActionException.class,
+                () -> reportService.deleteReport(88L, otherActor));
+
+        reportService.deleteReport(88L, authorActor);
+        verify(notificationService).deleteByReportId(88L);
+        verify(supportRepository).deleteByReportId(88L);
+        verify(historyRepository).deleteByReportId(88L);
+        verify(reportRepository).delete(report);
+
+        reportService.deleteReport(88L, triageActor);
+
+        when(reportRepository.findById(999L)).thenReturn(Optional.empty());
+        assertThrows(ResourceNotFoundException.class,
+                () -> reportService.deleteReport(999L, authorActor));
     }
 
     @Test
@@ -221,9 +262,59 @@ class ReportServiceTest {
     }
 
     @Test
+    void shouldAggregateSummaryCountsByStatusForCampus() {
+        when(reportRepository.countGroupedByStatus(Campus.CAMPINA_GRANDE)).thenReturn(List.of(
+                statusCount(ReportStatus.RECEBIDO, 4L),
+                statusCount(ReportStatus.EM_ANALISE, 2L),
+                statusCount(ReportStatus.ENCAMINHADO, 1L),
+                statusCount(ReportStatus.RESOLVIDO, 5L),
+                statusCount(ReportStatus.REJEITADO, 3L)
+        ));
+
+        final ReportSummaryResponse summary = reportService.getSummary(Campus.CAMPINA_GRANDE);
+
+        assertEquals(new ReportSummaryResponse(15L, 4L, 2L, 1L, 5L, 3L), summary);
+        verify(reportRepository).countGroupedByStatus(Campus.CAMPINA_GRANDE);
+    }
+
+    @Test
+    void shouldReturnZeroForMissingStatusesAndAcceptAllCampuses() {
+        when(reportRepository.countGroupedByStatus(null)).thenReturn(List.of(
+                statusCount(ReportStatus.RESOLVIDO, 7L)
+        ));
+
+        final ReportSummaryResponse summary = reportService.getSummary(null);
+
+        assertEquals(new ReportSummaryResponse(7L, 0L, 0L, 0L, 7L, 0L), summary);
+    }
+
+    @Test
+    void shouldReturnEmptySummaryWhenThereAreNoReports() {
+        when(reportRepository.countGroupedByStatus(Campus.SOUSA)).thenReturn(List.of());
+
+        final ReportSummaryResponse summary = reportService.getSummary(Campus.SOUSA);
+
+        assertEquals(new ReportSummaryResponse(0L, 0L, 0L, 0L, 0L, 0L), summary);
+    }
+
+    @Test
     void shouldThrowNotFoundForMissingReportDetail() {
         when(reportRepository.findById(999L)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> reportService.getReportDetail(999L, 1L));
+    }
+
+    private ReportSummaryResponse.StatusCount statusCount(final ReportStatus status, final Long total) {
+        return new ReportSummaryResponse.StatusCount() {
+            @Override
+            public ReportStatus getStatus() {
+                return status;
+            }
+
+            @Override
+            public Long getTotal() {
+                return total;
+            }
+        };
     }
 
     private CreateReportRequest baseCreateRequest() {
