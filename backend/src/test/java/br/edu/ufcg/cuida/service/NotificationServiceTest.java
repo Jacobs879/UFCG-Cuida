@@ -84,5 +84,8 @@ class NotificationServiceTest {
         notificationService.markAllAsRead(1L);
         assertTrue(notification.isRead());
         verify(notificationRepository).saveAll(List.of(notification));
+
+        notificationService.deleteByReportId(5L);
+        verify(notificationRepository).deleteByReportId(5L);
     }
 }

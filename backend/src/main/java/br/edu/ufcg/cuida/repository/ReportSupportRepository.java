@@ -18,4 +18,6 @@ public interface ReportSupportRepository extends JpaRepository<ReportSupport, Lo
 
     @Query("SELECT rs.report.id FROM ReportSupport rs WHERE rs.user.id = :userId")
     List<Long> findSupportedReportIdsByUserId(@Param("userId") Long userId);
+
+    void deleteByReportId(Long reportId);
 }
