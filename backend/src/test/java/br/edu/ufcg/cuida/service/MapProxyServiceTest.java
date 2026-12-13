@@ -64,6 +64,20 @@ class MapProxyServiceTest {
     }
 
     @Test
+    void shouldProxyReportsMapWithExplicitCampus() {
+        mockServer.expect(requestTo("http://localhost:8001/map/reports"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.campus").value("CAMPINA_GRANDE_CCBS"))
+                .andRespond(withSuccess("<html>ccbs-reports</html>", MediaType.TEXT_HTML));
+
+        final String reportsHtml = mapProxyService.renderReportsMap(
+                Campus.CAMPINA_GRANDE_CCBS, List.of());
+        assertTrue(reportsHtml.contains("ccbs-reports"));
+        mockServer.verify();
+    }
+
+    @Test
     void shouldProxyPickerMapHtmlFromFoliumService() {
         mockServer.expect(requestTo("http://localhost:8001/map/picker?campus=PATOS&lat=-7.0642&lng=-37.2756"))
                 .andExpect(method(HttpMethod.GET))
