@@ -1,6 +1,7 @@
 package br.edu.ufcg.cuida.controller;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -146,6 +147,18 @@ class ReportControllerIntegrationTest {
                 .andExpect(jsonPath("$.report.status").value("ENCAMINHADO"))
                 .andExpect(jsonPath("$.history", hasSize(1)));
 
+        // 5.1 Resumo agregado do campus reflete o relato encaminhado, sem dados pessoais
+        mockMvc.perform(get("/api/reports/summary?campus=CAMPINA_GRANDE")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.encaminhado").value(greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.recebido").isNumber())
+                .andExpect(jsonPath("$.emAnalise").isNumber())
+                .andExpect(jsonPath("$.resolvido").isNumber())
+                .andExpect(jsonPath("$.rejeitado").isNumber())
+                .andExpect(content().string(not(containsString(uniqueEmail))));
+
         // 6. Autor visualiza notificacao, marca como lida e consulta seus relatos (RF-07, RF-10)
         final MvcResult notifResult = mockMvc.perform(get("/api/notifications")
                         .header("Authorization", "Bearer " + userToken))
@@ -227,6 +240,9 @@ class ReportControllerIntegrationTest {
                 .andExpect(jsonPath("$.statuses", hasSize(5)));
 
         mockMvc.perform(get("/api/reports"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/reports/summary"))
                 .andExpect(status().isUnauthorized());
     }
 

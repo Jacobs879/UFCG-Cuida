@@ -89,6 +89,15 @@ export interface SupportToggleResult {
   supportedByCurrentUser: boolean;
 }
 
+export interface ReportSummary {
+  total: number;
+  recebido: number;
+  emAnalise: number;
+  encaminhado: number;
+  resolvido: number;
+  rejeitado: number;
+}
+
 export interface NotificationItem {
   id: number;
   reportId: number;

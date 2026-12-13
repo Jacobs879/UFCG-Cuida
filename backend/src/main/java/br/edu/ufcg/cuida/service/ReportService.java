@@ -3,6 +3,7 @@ package br.edu.ufcg.cuida.service;
 import br.edu.ufcg.cuida.dto.CreateReportRequest;
 import br.edu.ufcg.cuida.dto.ReportDetailResponse;
 import br.edu.ufcg.cuida.dto.ReportResponse;
+import br.edu.ufcg.cuida.dto.ReportSummaryResponse;
 import br.edu.ufcg.cuida.dto.StatusHistoryResponse;
 import br.edu.ufcg.cuida.dto.SupportToggleResponse;
 import br.edu.ufcg.cuida.dto.UpdateStatusRequest;
@@ -21,7 +22,6 @@ import br.edu.ufcg.cuida.repository.ReportStatusHistoryRepository;
 import br.edu.ufcg.cuida.repository.ReportSupportRepository;
 import br.edu.ufcg.cuida.repository.UserRepository;
 import br.edu.ufcg.cuida.security.AuthenticatedUser;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -99,6 +99,14 @@ public class ReportService {
         return reports.stream()
                 .map(report -> toResponse(report, currentUserId, supportedIds))
                 .toList();
+    }
+
+    /**
+     * Contagens agregadas por situacao, opcionalmente filtradas por campus, sem dados pessoais.
+     */
+    @Transactional(readOnly = true)
+    public ReportSummaryResponse getSummary(final Campus campus) {
+        return ReportSummaryResponse.fromCounts(reportRepository.countGroupedByStatus(campus));
     }
 
     @Transactional(readOnly = true)
@@ -206,7 +214,7 @@ public class ReportService {
         if (userId == null) {
             return Set.of();
         }
-        return new HashSet<>(supportRepository.findSupportedReportIdsByUserId(userId));
+        return Set.copyOf(supportRepository.findSupportedReportIdsByUserId(userId));
     }
 
     private ReportResponse toResponse(final Report report, final Long currentUserId, final Set<Long> supportedIds) {
