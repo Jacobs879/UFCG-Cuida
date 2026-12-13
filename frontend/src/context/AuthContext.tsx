@@ -30,13 +30,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   useEffect(() => {
-    api
-      .getMetadata()
-      .then(setMetadata)
-      .catch(() => {
-        // Metadados serao recarregados na proxima interacao se necessario.
-      });
-  }, []);
+    if (metadata) return;
+
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const loadMetadata = () => {
+      api
+        .getMetadata()
+        .then((data) => {
+          if (!cancelled) {
+            setMetadata(data);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            retryTimer = setTimeout(loadMetadata, 3000);
+          }
+        });
+    };
+
+    loadMetadata();
+    return () => {
+      cancelled = true;
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+      }
+    };
+  }, [metadata, user]);
 
   const refreshUnreadCount = async () => {
     if (!getStoredToken()) {

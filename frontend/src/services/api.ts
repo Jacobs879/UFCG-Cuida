@@ -177,6 +177,12 @@ export const api = {
     });
   },
 
+  deleteReport(id: number): Promise<void> {
+    return request(`/api/reports/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
   listNotifications(): Promise<NotificationItem[]> {
     return request('/api/notifications');
   },

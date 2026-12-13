@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  BookOpen,
   Filter,
   List,
   Map as MapIcon,
@@ -16,6 +17,7 @@ import type {
   ReportStatusCode,
 } from '../types';
 import { FoliumMapFrame } from '../components/FoliumMapFrame';
+import { CampusGuideModal } from '../components/CampusGuideModal';
 import { StatusBadge } from '../components/StatusBadge';
 import { CategoryIcon } from '../components/CategoryIcon';
 
@@ -31,7 +33,7 @@ export function MapDashboardPage({
   refreshSignal,
 }: MapDashboardPageProps) {
   const { metadata } = useAuth();
-  const [campus, setCampus] = useState<CampusCode | ''>('CAMPINA_GRANDE');
+  const [campus, setCampus] = useState<CampusCode>('CAMPINA_GRANDE');
   const [category, setCategory] = useState<ReportCategoryCode | ''>('');
   const [status, setStatus] = useState<ReportStatusCode | ''>('');
   const [sortBy, setSortBy] = useState<'recent' | 'relevance'>('recent');
@@ -45,6 +47,7 @@ export function MapDashboardPage({
   const [mapError, setMapError] = useState<string | null>(null);
 
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoadingReports(true);
@@ -109,14 +112,25 @@ export function MapDashboardPage({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenNewReport}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-ufcg-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-ufcg-800"
-        >
-          <Plus className="h-4 w-4" />
-          Relatar problema
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+          >
+            <BookOpen className="h-4 w-4 text-ufcg-700" />
+            Guia do Campus
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenNewReport}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-ufcg-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-ufcg-800"
+          >
+            <Plus className="h-4 w-4" />
+            Relatar problema
+          </button>
+        </div>
       </div>
 
       {/* Barra de filtros */}
@@ -127,10 +141,9 @@ export function MapDashboardPage({
           </label>
           <select
             value={campus}
-            onChange={(e) => setCampus(e.target.value as CampusCode | '')}
+            onChange={(e) => setCampus(e.target.value as CampusCode)}
             className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
           >
-            <option value="">Todos os campi</option>
             {metadata?.campuses.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
@@ -300,6 +313,12 @@ export function MapDashboardPage({
           </div>
         </div>
       </div>
+      {guideOpen && (
+        <CampusGuideModal
+          campus={campus}
+          onClose={() => setGuideOpen(false)}
+        />
+      )}
     </div>
   );
 }

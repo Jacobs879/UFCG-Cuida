@@ -2,8 +2,10 @@ export type UserRole = 'USER' | 'TRIAGE';
 
 export type CampusCode =
   | 'CAMPINA_GRANDE'
+  | 'CAMPINA_GRANDE_CCBS'
   | 'CAJAZEIRAS'
   | 'SOUSA'
+  | 'SOUSA_CENTRO'
   | 'PATOS'
   | 'CUITE'
   | 'SUME'

@@ -5,6 +5,7 @@ import {
   MapPin,
   MessageSquareText,
   ThumbsUp,
+  Trash2,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -26,8 +27,7 @@ export function ReportDetailModal({
   onClose,
   onUpdated,
 }: ReportDetailModalProps) {
-  const { user, metadata } = useAuth();
-
+  const { user, metadata, refreshUnreadCount } = useAuth();
   const [detail, setDetail] = useState<ReportDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +36,12 @@ export function ReportDetailModal({
   const [responseText, setResponseText] = useState('');
   const [submittingStatus, setSubmittingStatus] = useState(false);
   const [togglingSupport, setTogglingSupport] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
+    setConfirmingDelete(false);
+    setDeleting(false);
     if (reportId == null) {
       setDetail(null);
       return;
@@ -120,6 +124,26 @@ export function ReportDetailModal({
     }
   };
 
+  const handleDeleteReport = async () => {
+    if (!detail) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await api.deleteReport(detail.report.id);
+      void refreshUnreadCount();
+      onUpdated('Relato excluído com sucesso!');
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao excluir relato.');
+      setDeleting(false);
+      setConfirmingDelete(false);
+    }
+  };
+
+  const canDelete = Boolean(
+    detail && (detail.report.authoredByCurrentUser || user?.role === 'TRIAGE')
+  );
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
       <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl">
@@ -174,22 +198,60 @@ export function ReportDetailModal({
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={togglingSupport}
-                  onClick={handleToggleSupport}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                    detail.report.supportedByCurrentUser
-                      ? 'border-ufcg-600 bg-ufcg-50 text-ufcg-700'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  <ThumbsUp className="h-3.5 w-3.5" />
-                  <span>
-                    Eu também ({detail.report.supportCount})
-                  </span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={togglingSupport || deleting}
+                    onClick={handleToggleSupport}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                      detail.report.supportedByCurrentUser
+                        ? 'border-ufcg-600 bg-ufcg-50 text-ufcg-700'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                    <span>Eu também ({detail.report.supportCount})</span>
+                  </button>
+
+                  {canDelete && !confirmingDelete && (
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => setConfirmingDelete(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Excluir relato</span>
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {canDelete && confirmingDelete && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5">
+                  <p className="text-xs font-semibold text-red-900">
+                    Tem certeza que deseja excluir este relato permanentemente?
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => setConfirmingDelete(false)}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={handleDeleteReport}
+                      className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+                    >
+                      {deleting ? 'Excluindo...' : 'Confirmar exclusão'}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Informações principais */}
               <div>

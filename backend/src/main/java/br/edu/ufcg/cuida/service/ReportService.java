@@ -67,6 +67,7 @@ public class ReportService {
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário autenticado não encontrado."));
 
         final String normalizedPhoto = inputHelper.validateAndNormalizePhoto(request.getPhotoData());
+        inputHelper.validateLocationWithinCampus(request.getCampus(), request.getLatitude(), request.getLongitude());
 
         final Report report = new Report();
         report.setTitle(request.getTitle().trim());
@@ -190,6 +191,22 @@ public class ReportService {
         }
         reportRepository.save(report);
         return new SupportToggleResponse(report.getId(), report.getSupportCount(), supportedNow);
+    }
+
+    @Transactional
+    public void deleteReport(final Long reportId, final AuthenticatedUser actor) {
+        final Report report = reportRepository.findById(reportId)
+                .orElseThrow(() -> new ResourceNotFoundException("Relato não encontrado."));
+        final boolean isAuthor = report.getAuthor().getId().equals(actor.id());
+        final boolean isTriage = actor.role() == UserRole.TRIAGE;
+        if (!isAuthor && !isTriage) {
+            throw new UnauthorizedActionException(
+                    "Apenas o autor do relato ou a equipe de triagem podem excluí-lo.");
+        }
+        notificationService.deleteByReportId(reportId);
+        supportRepository.deleteByReportId(reportId);
+        historyRepository.deleteByReportId(reportId);
+        reportRepository.delete(report);
     }
 
     private void emitNotificationSafely(final Report report, final ReportStatus newStatus,

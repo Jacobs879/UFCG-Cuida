@@ -52,27 +52,28 @@ export function MyReportsPage({
     void loadData();
   }, [loadData, refreshSignal]);
 
-  // Marcar uma notificação individualmente como lida
+  // Marcar uma notificação individualmente como lida e abrir o relato correspondente
   const handleMarkAsRead = async (notif: NotificationItem) => {
-    if (notif.read) return;
+    if (!notif.read) {
+      try {
+        await api.markNotificationAsRead(notif.id);
 
-    try {
-      await api.markNotificationAsRead(notif.id);
+        setNotifications((prev) =>
+          prev.map((n) =>
+            n.id === notif.id ? { ...n, read: true } : n
+          )
+        );
 
-      setNotifications((prev) =>
-        prev.map((n) =>
-          n.id === notif.id ? { ...n, read: true } : n
-        )
-      );
-
-      await refreshUnreadCount();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Erro ao marcar notificação como lida.'
-      );
+        await refreshUnreadCount();
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Erro ao marcar notificação como lida.'
+        );
+      }
     }
+    onSelectReport(notif.reportId);
   };
 
   // Marcar todas as notificações como lidas

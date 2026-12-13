@@ -10,4 +10,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ReportStatusHistoryRepository extends JpaRepository<ReportStatusHistory, Long> {
 
     List<ReportStatusHistory> findByReportIdOrderByChangedAtAsc(Long reportId);
+
+    void deleteByReportId(Long reportId);
 }
