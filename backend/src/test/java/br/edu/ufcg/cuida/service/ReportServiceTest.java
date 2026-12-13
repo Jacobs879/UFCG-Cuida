@@ -117,6 +117,46 @@ class ReportServiceTest {
     }
 
     @Test
+    void shouldRejectReportOutside100MetersFromCampusPerimeter() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(student));
+
+        final CreateReportRequest farRequest = baseCreateRequest();
+        farRequest.setLatitude(-7.2190);
+        farRequest.setLongitude(-35.9088);
+
+        final BusinessException ex = assertThrows(
+                BusinessException.class, () -> reportService.createReport(farRequest, 1L));
+        assertTrue(ex.getMessage().contains("100 m"));
+    }
+
+    @Test
+    void shouldAllowAuthorAndTriageToDeleteReportAndRejectOthers() {
+        final Report report = buildReport(88L, ReportStatus.RECEBIDO, 1);
+        final AuthenticatedUser authorActor = new AuthenticatedUser(
+                1L, student.getEmail(), "Maria", UserRole.USER);
+        final AuthenticatedUser otherActor = new AuthenticatedUser(
+                99L, "outro@estudante.ufcg.edu.br", "Outro", UserRole.USER);
+        final AuthenticatedUser triageActor = new AuthenticatedUser(
+                2L, triageUser.getEmail(), "Prefeitura", UserRole.TRIAGE);
+
+        when(reportRepository.findById(88L)).thenReturn(Optional.of(report));
+        assertThrows(UnauthorizedActionException.class,
+                () -> reportService.deleteReport(88L, otherActor));
+
+        reportService.deleteReport(88L, authorActor);
+        verify(notificationService).deleteByReportId(88L);
+        verify(supportRepository).deleteByReportId(88L);
+        verify(historyRepository).deleteByReportId(88L);
+        verify(reportRepository).delete(report);
+
+        reportService.deleteReport(88L, triageActor);
+
+        when(reportRepository.findById(999L)).thenReturn(Optional.empty());
+        assertThrows(ResourceNotFoundException.class,
+                () -> reportService.deleteReport(999L, authorActor));
+    }
+
+    @Test
     void shouldToggleSupportOnAndOffWithoutDuplicates() {
         final Report report = buildReport(10L, ReportStatus.RECEBIDO, 0);
         when(reportRepository.findById(10L)).thenReturn(Optional.of(report));

@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -225,6 +226,33 @@ class ReportControllerIntegrationTest {
                         .content("{\"email\":\"" + uniqueEmail + "\",\"password\":\"NovaSenha@456\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty());
+
+        // 9. Exclusao de relato: terceiro bloqueado (403) e autor ou triagem consegue excluir (204 -> 404)
+        final String thirdUserEmail = "terceiro." + System.nanoTime() + "@estudante.ufcg.edu.br";
+        final MvcResult thirdReg = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "Pedro Souza",
+                                  "email": "%s",
+                                  "password": "MinhaSenha@123"
+                                }
+                                """.formatted(thirdUserEmail)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        final String thirdToken = extractToken(thirdReg);
+
+        mockMvc.perform(delete("/api/reports/{id}", reportId)
+                        .header("Authorization", "Bearer " + thirdToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/reports/{id}", reportId)
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/reports/{id}", reportId)
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -235,7 +263,7 @@ class ReportControllerIntegrationTest {
 
         mockMvc.perform(get("/api/metadata"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.campuses", hasSize(7)))
+                .andExpect(jsonPath("$.campuses", hasSize(9)))
                 .andExpect(jsonPath("$.categories", hasSize(6)))
                 .andExpect(jsonPath("$.statuses", hasSize(5)));
 
