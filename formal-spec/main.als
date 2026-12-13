@@ -72,6 +72,18 @@ pred ShowValidSystem {
 
 run ShowValidSystem for 4
 
+-- Predicado de simulacao enxuto para visualizacao limpa
+pred ShowSimpleSystem {
+    one r: Report |
+        r.showFirstName = True and
+        #r.history = 1 and
+        #r.supporters = 1
+    #User <= 3
+    #Notification = 1
+}
+
+run ShowSimpleSystem for 3
+
 -- Assercoes para verificacao formal no Alloy Analyzer
 
 -- Garante que nenhum relato anonimo expoe o primeiro nome publicamente
@@ -86,11 +98,11 @@ assert OnlyTriageChangesStatus {
 
 -- Garante que o autor sempre possui notificacao para mudancas no seu relato
 assert AuthorAlwaysNotified {
-    all r: Report, sc: r.history |
+    all r: Report, sc: r.history.elems |
         some n: Notification |
             n.recipient = r.author and
             n.report = r and
-            n.targetStatus = sc.newStatus.last
+            n.targetStatus = sc.newStatus
 }
 
 -- Garante que a lista de apoiadores e um conjunto (sem votos duplicados por usuario)
