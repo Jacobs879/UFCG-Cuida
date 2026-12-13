@@ -9,3 +9,4 @@ sig Notification {
     report: one Report,
     targetStatus: one Status
 }
+

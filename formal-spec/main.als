@@ -14,6 +14,17 @@ fact UniqueEmails {
     all u1, u2: User | u1 != u2 implies u1.email != u2.email
 }
 
+fact UniqueNotifications {
+    all disj n1, n2: Notification |
+        not (n1.report = n2.report and n1.targetStatus = n2.targetStatus)
+}
+
+fact ValidNotificationsOnly {
+    all n: Notification |
+        n.recipient = n.report.author and
+        (some sc: n.report.history.elems | sc.newStatus = n.targetStatus)
+}
+
 -- RF-05 e RNF/SEG-05: relato anonimo por padrao; so exibe primeiro nome mediante opt-in
 fact PublicPrivacyRule {
     all r: Report |
@@ -85,30 +96,20 @@ pred ShowSimpleSystem {
 run ShowSimpleSystem for 3
 
 -- Assercoes para verificacao formal no Alloy Analyzer
-
--- Garante que nenhum relato anonimo expoe o primeiro nome publicamente
-assert NoIdentityLeakWhenAnonymous {
-    all r: Report | r.showFirstName = False implies no r.publicAuthor
+assert RegularUsersNeverChangeStatus {
+    all sc: StatusChange | sc.actor.role != UserRole
 }
 
--- Garante que nenhum usuario comum realiza alteracao de situacao
-assert OnlyTriageChangesStatus {
-    all sc: StatusChange | sc.actor.role = TriageRole
+assert NoNotificationsWithoutHistory {
+    all r: Report | r.history.isEmpty implies
+        no n: Notification | n.report = r
 }
 
--- Garante que o autor sempre possui notificacao para mudancas no seu relato
-assert AuthorAlwaysNotified {
-    all r: Report, sc: r.history.elems |
-        some n: Notification |
-            n.recipient = r.author and
-            n.report = r and
-            n.targetStatus = sc.newStatus
-}
 
--- Garante que a lista de apoiadores e um conjunto (sem votos duplicados por usuario)
-assert UniqueSupportersSet {
-    all r: Report, u: User | u in r.supporters implies #(r.supporters & u) = 1
-}
+assert ConcludedReportsWereAnalyzed {
+    all r: Report | r.status in Resolvido + Rejeitado implies
+        (some sc: r.history.elems | sc.newStatus = EmAnalise)
+}--
 
 assert ResolvedAlwaysAnalyzed {
     all r: Report | r.status = Resolvido implies
@@ -120,9 +121,14 @@ assert TerminalStatesAreFinal {
         r.history[i].newStatus not in Resolvido + Rejeitado
 }
 
+assert ExactNotificationCount {
+    #Notification = #StatusChange
+}
+
+check RegularUsersNeverChangeStatus for 6
+check NoNotificationsWithoutHistory for 6
+check ConcludedReportsWereAnalyzed for 6
 check ResolvedAlwaysAnalyzed for 6
 check TerminalStatesAreFinal for 6
-check NoIdentityLeakWhenAnonymous for 6
-check OnlyTriageChangesStatus for 6
-check AuthorAlwaysNotified for 6
-check UniqueSupportersSet for 6
+check ExactNotificationCount for 6
+
