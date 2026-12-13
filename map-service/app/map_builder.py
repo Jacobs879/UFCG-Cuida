@@ -62,11 +62,23 @@ class ClickPickerElement(MacroElement):
         )
 
 
-def build_reports_map(campus_code: str | None, reports: list[dict]) -> str:
+def build_reports_map(campus_code: str | None,
+                      reports: list[dict],
+                      focus_lat: float | None = None,
+                      focus_lng: float | None = None,
+                      focus_zoom: float | None = None) -> str:
     campus = get_campus_config(campus_code)
+
+    has_focus = focus_lat is not None and focus_lng is not None
+    center_lat = focus_lat if has_focus else campus.latitude
+    center_lng = focus_lng if has_focus else campus.longitude
+    zoom = focus_zoom if has_focus and focus_zoom is not None else (
+        19 if has_focus else campus.zoom
+    )
+
     fmap = folium.Map(
-        location=[campus.latitude, campus.longitude],
-        zoom_start=campus.zoom,
+        location=[center_lat,center_lng],
+        zoom_start=zoom,
         tiles="OpenStreetMap",
         control_scale=True,
     )
@@ -110,6 +122,18 @@ def build_reports_map(campus_code: str | None, reports: list[dict]) -> str:
             icon=folium.Icon(color=icon_color, icon="exclamation-sign"),
         ).add_to(fmap)
 
+    if has_focus:
+        folium.CircleMarker(
+            location=[focus_lat, focus_lng],
+            radius=18,
+            color="#F97316",
+            weight=4,
+            fill=True,
+            fill_color="#F97316",
+            fill_opacity=0.25,
+            tooltip="Ocorrência selecionada"
+        ).add_to(fmap) 
+        
     legend_html = """
     <div style="position: fixed; bottom: 16px; left: 16px; z-index: 9999; background: rgba(255,255,255,0.94);
                 border: 1px solid #CBD5E1; border-radius: 8px; padding: 8px 10px;

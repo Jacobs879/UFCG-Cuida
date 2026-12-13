@@ -197,18 +197,24 @@ export const api = {
     });
   },
 
-  fetchReportsMapHtml(params: {
+   fetchReportsMapHtml(params: {
     campus?: CampusCode | '';
     category?: ReportCategoryCode | '';
     status?: ReportStatusCode | '';
+    focusLat?: number;
+    focusLng?: number;
   }): Promise<string> {
     const query = new URLSearchParams();
     if (params.campus) query.set('campus', params.campus);
     if (params.category) query.set('category', params.category);
     if (params.status) query.set('status', params.status);
+    if (params.focusLat != null && params.focusLng != null) {
+      query.set('focusLat', String(params.focusLat));
+      query.set('focusLng', String(params.focusLng));
+    }
     const qs = query.toString();
     return request(`/api/map/reports${qs ? `?${qs}` : ''}`);
-  },
+  }, 
 
   fetchPickerMapHtml(params: {
     campus: CampusCode;
