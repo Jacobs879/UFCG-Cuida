@@ -192,7 +192,8 @@ class ReportControllerIntegrationTest {
                 .andExpect(jsonPath("$[0].id").value(reportId));
 
         // 7. Endpoints de mapa Folium retornam HTML (RNF/PROC-02, RF-03, RF-06)
-        when(mapProxyService.renderReportsMap(any(), any())).thenReturn("<html><body>Folium OK</body></html>");
+        when(mapProxyService.renderReportsMap(any(), any(), any(), any()))
+                .thenReturn("<html><body>Folium OK</body></html>");
         mockMvc.perform(get("/api/map/reports?campus=CAMPINA_GRANDE")
                         .header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isOk())

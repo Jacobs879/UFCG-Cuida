@@ -1,4 +1,6 @@
 from fastapi.testclient import TestClient
+import re
+from app.map_builder import build_reports_map
 
 from app.campuses import CAMPUSES
 from app.main import app
@@ -99,3 +101,24 @@ def test_all_nine_campuses_render_polygons_without_tooltips():
         assert "L.polygon(" in response.text
         assert f"map.setMinZoom({cfg.min_zoom})" in response.text
         assert "bindTooltip" not in response.text
+
+
+def test_reports_map_focuses_on_coordinates():
+    rendered = build_reports_map(
+        "CAMPINA_GRANDE", [], focus_lat=-7.2161, focus_lng=-35.9101
+    )
+
+    assert "[-7.2161, -35.9101]" in rendered
+    assert re.search(r'"?zoom"?:\s*18\b', rendered)
+    assert "L.circleMarker(" in rendered
+    assert "#F97316" in rendered
+    assert "bindTooltip" not in rendered
+
+
+def test_reports_map_ignores_incomplete_focus():
+    rendered = build_reports_map("CAMPINA_GRANDE", [], focus_lat=-7.2161)
+
+    assert "[-7.214243, -35.907747]" in rendered
+    assert re.search(r'"?zoom"?:\s*16\b', rendered)
+    assert "L.circleMarker(" not in rendered
+    assert "bindTooltip" not in rendered

@@ -47,7 +47,12 @@ public class MapProxyService {
                 .build();
     }
 
-    public String renderReportsMap(final Campus campus, final List<ReportResponse> reports) {
+    public String renderReportsMap(
+            final Campus campus,
+            final List<ReportResponse> reports,
+            final Double focusLat,
+            final Double focusLng
+    ) {
         final Campus targetCampus = campus != null ? campus : Campus.CAMPINA_GRANDE;
         final List<MapMarkerPayload> markers = reports.stream()
                 .map(report -> new MapMarkerPayload(
@@ -65,7 +70,9 @@ public class MapProxyService {
                 ))
                 .toList();
 
-        final RenderMapRequest payload = new RenderMapRequest(targetCampus.name(), markers);
+        final RenderMapRequest payload =
+                new RenderMapRequest(targetCampus.name(), markers, focusLat, focusLng);
+
         try {
             return restClient.post()
                     .uri("/map/reports")
@@ -105,7 +112,9 @@ public class MapProxyService {
      */
     public record RenderMapRequest(
             String campus,
-            List<MapMarkerPayload> reports
+            List<MapMarkerPayload> reports,
+            Double focusLat,
+            Double focusLng
     ) {
     }
 

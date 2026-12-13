@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
+  Crosshair,
   Filter,
   List,
   Map as MapIcon,
@@ -57,6 +58,7 @@ export function MapDashboardPage({
 
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
   const [guideOpen, setGuideOpen] = useState(false);
+  const [focus, setFocus] = useState<{ lat: number; lng: number } | null>(null);
 
   const loadReports = useCallback(async () => {
     setLoadingReports(true);
@@ -71,29 +73,47 @@ export function MapDashboardPage({
       .finally(() => setLoadingReports(false));
   }, [campus, category, status, sortBy]);
 
-  const loadMap = useCallback(async () => {
-    setLoadingMap(true);
-    setMapError(null);
-
-    const filterParams = { campus, category, status };
-
-    await api
-      .fetchReportsMapHtml(filterParams)
-      .then(setMapHtml)
-      .catch((err: Error) => {
-        setMapHtml(null);
-        setMapError(err.message);
-      })
-      .finally(() => setLoadingMap(false));
-  }, [campus, category, status]);
-
   useEffect(() => {
     void loadReports();
   }, [loadReports, refreshSignal]);
 
+  // Separado da lista: focar um relato ou alterar ordenação não mistura fluxos.
   useEffect(() => {
-    void loadMap();
-  }, [loadMap, refreshSignal]);
+    let cancelled = false;
+    setLoadingMap(true);
+    setMapError(null);
+
+    api
+      .fetchReportsMapHtml({
+        campus,
+        category,
+        status,
+        focusLat: focus?.lat,
+        focusLng: focus?.lng,
+      })
+      .then((html) => {
+        if (!cancelled) setMapHtml(html);
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setMapHtml(null);
+        setMapError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingMap(false);
+      });
+
+    // Ignora respostas antigas quando o usuário clica em vários relatos seguidos.
+    return () => {
+      cancelled = true;
+    };
+  }, [campus, category, status, focus, refreshSignal]);
+
+  const handleFocusReport = (e: React.MouseEvent, report: ReportItem) => {
+    e.stopPropagation();
+    setFocus({ lat: report.latitude, lng: report.longitude });
+    setMobileView('map');
+  };
 
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
   const filteredReports = normalizedSearchQuery
@@ -193,7 +213,10 @@ export function MapDashboardPage({
           <CustomSelect
             ariaLabel="Campus"
             value={campus}
-            onChange={setCampus}
+            onChange={(value) => {
+              setCampus(value);
+              setFocus(null);
+            }}
             options={metadata?.campuses ?? []}
           />
         </div>
@@ -203,7 +226,10 @@ export function MapDashboardPage({
           <CustomSelect
             ariaLabel="Categoria"
             value={category}
-            onChange={setCategory}
+            onChange={(value) => {
+              setCategory(value);
+              setFocus(null);
+            }}
             options={[
               { value: '', label: 'Todas as categorias' },
               ...(metadata?.categories ?? []),
@@ -216,7 +242,10 @@ export function MapDashboardPage({
           <CustomSelect
             ariaLabel="Situação"
             value={status}
-            onChange={setStatus}
+            onChange={(value) => {
+              setStatus(value);
+              setFocus(null);
+            }}
             options={[
               { value: '', label: 'Todas as situações' },
               ...(metadata?.statuses ?? []),
@@ -272,6 +301,15 @@ export function MapDashboardPage({
             heightClass="h-[520px]"
             onSelectReport={onSelectReport}
           />
+          {focus && (
+            <button
+              type="button"
+              onClick={() => setFocus(null)}
+              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              Resetar visão do campus
+            </button>
+          )}
         </div>
 
         <div
@@ -307,6 +345,7 @@ export function MapDashboardPage({
                   setCategory('');
                   setStatus('');
                   setSearchQuery('');
+                  setFocus(null);
                 }}
                 className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
               >
@@ -372,6 +411,15 @@ export function MapDashboardPage({
                       {report.locationDetail || report.campusLabel}
                     </span>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => handleFocusReport(e, report)}
+                    className="mt-2.5 inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-ufcg-700 transition hover:bg-slate-50"
+                  >
+                    <Crosshair className="h-3.5 w-3.5" />
+                    Ver no mapa
+                  </button>
 
                   <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-400">
                     <span>Por: {report.authorDisplayName}</span>

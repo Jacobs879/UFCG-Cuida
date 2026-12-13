@@ -58,7 +58,7 @@ class MapProxyServiceTest {
         report.setAuthor(author);
 
         final String reportsHtml = mapProxyService.renderReportsMap(
-                null, List.of(ReportResponse.from(report, true, false)));
+                null, List.of(ReportResponse.from(report, true, false)), null, null);
         assertTrue(reportsHtml.contains("folium-reports"));
         mockServer.verify();
     }
@@ -72,7 +72,7 @@ class MapProxyServiceTest {
                 .andRespond(withSuccess("<html>ccbs-reports</html>", MediaType.TEXT_HTML));
 
         final String reportsHtml = mapProxyService.renderReportsMap(
-                Campus.CAMPINA_GRANDE_CCBS, List.of());
+                Campus.CAMPINA_GRANDE_CCBS, List.of(), null, null);
         assertTrue(reportsHtml.contains("ccbs-reports"));
         mockServer.verify();
     }
@@ -96,5 +96,20 @@ class MapProxyServiceTest {
 
         assertThrows(MapServiceUnavailableException.class,
                 () -> mapProxyService.renderPickerMap(null, null, null));
+    }
+
+    @Test
+    void shouldForwardFocusCoordinatesToFoliumService() {
+        mockServer.expect(requestTo("http://localhost:8001/map/reports"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.focusLat").value(-7.2161))
+                .andExpect(jsonPath("$.focusLng").value(-35.9101))
+                .andRespond(withSuccess("<html>folium-focus</html>", MediaType.TEXT_HTML));
+
+        final String html = mapProxyService.renderReportsMap(
+                Campus.CAMPINA_GRANDE, List.of(), -7.2161, -35.9101);
+
+        assertTrue(html.contains("folium-focus"));
+        mockServer.verify();
     }
 }

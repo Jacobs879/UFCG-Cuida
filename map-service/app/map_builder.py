@@ -328,12 +328,21 @@ class ClickPickerElement(MacroElement):
         )
 
 
-def _create_base_map(campus: CampusConfig) -> folium.Map:
+def _create_base_map(
+    campus: CampusConfig,
+    center_lat: float | None = None,
+    center_lng: float | None = None,
+    zoom_start: int | None = None,
+) -> folium.Map:
     south, west = campus.city_bounds[0]
     north, east = campus.city_bounds[1]
+    target_lat = campus.latitude if center_lat is None else center_lat
+    target_lng = campus.longitude if center_lng is None else center_lng
+    raw_zoom = campus.zoom if zoom_start is None else zoom_start
+    clamped_zoom = max(campus.min_zoom, min(raw_zoom, MAX_MAP_ZOOM))
     fmap = folium.Map(
-        location=[campus.latitude, campus.longitude],
-        zoom_start=min(campus.zoom, MAX_MAP_ZOOM),
+        location=[target_lat, target_lng],
+        zoom_start=clamped_zoom,
         min_zoom=campus.min_zoom,
         max_zoom=MAX_MAP_ZOOM,
         max_bounds=True,
@@ -418,9 +427,28 @@ def _add_campus_boundary(fmap: folium.Map, campus: CampusConfig) -> None:
     ).add_to(fmap)
 
 
-def build_reports_map(campus_code: str | None, reports: list[dict]) -> str:
+def build_reports_map(
+    campus_code: str | None,
+    reports: list[dict],
+    focus_lat: float | None = None,
+    focus_lng: float | None = None,
+    focus_zoom: int | None = None,
+) -> str:
     campus = get_campus_config(campus_code)
-    fmap = _create_base_map(campus)
+    has_focus = focus_lat is not None and focus_lng is not None
+    center_lat = focus_lat if has_focus else campus.latitude
+    center_lng = focus_lng if has_focus else campus.longitude
+    requested_zoom = (
+        focus_zoom
+        if has_focus and focus_zoom is not None
+        else (MAX_MAP_ZOOM if has_focus else campus.zoom)
+    )
+    fmap = _create_base_map(
+        campus,
+        center_lat=center_lat,
+        center_lng=center_lng,
+        zoom_start=requested_zoom,
+    )
     _add_campus_boundary(fmap, campus)
 
     cluster = MarkerCluster(
@@ -470,6 +498,18 @@ def build_reports_map(campus_code: str | None, reports: list[dict]) -> str:
             icon=folium.Icon(color=icon_color, icon="exclamation-sign"),
         ).add_to(cluster)
 
+    if has_focus:
+        folium.CircleMarker(
+            location=[focus_lat, focus_lng],
+            radius=18,
+            color="#F97316",
+            weight=4,
+            fill=True,
+            fill_color="#F97316",
+            fill_opacity=0.25,
+            interactive=False,
+        ).add_to(fmap)
+        
     legend_html = """
     <div style="position: fixed; bottom: 28px; right: 16px; z-index: 9999; background: rgba(255,255,255,0.96);
                 border: 1px solid #E2E8F0; border-radius: 12px; padding: 9px 12px;
