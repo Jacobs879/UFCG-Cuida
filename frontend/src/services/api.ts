@@ -8,6 +8,7 @@ import type {
   ReportDetail,
   ReportItem,
   ReportStatusCode,
+  ReportSummary,
   SupportToggleResult,
 } from '../types';
 
@@ -119,6 +120,11 @@ export const api = {
     if (params.sortBy) query.set('sortBy', params.sortBy);
     const qs = query.toString();
     return request(`/api/reports${qs ? `?${qs}` : ''}`);
+  },
+
+  getReportsSummary(campus?: CampusCode | ''): Promise<ReportSummary> {
+    const qs = campus ? `?${new URLSearchParams({ campus }).toString()}` : '';
+    return request(`/api/reports/summary${qs}`);
   },
 
   findSimilarReports(params: {

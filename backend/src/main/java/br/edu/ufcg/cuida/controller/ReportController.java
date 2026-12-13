@@ -3,6 +3,7 @@ package br.edu.ufcg.cuida.controller;
 import br.edu.ufcg.cuida.dto.CreateReportRequest;
 import br.edu.ufcg.cuida.dto.ReportDetailResponse;
 import br.edu.ufcg.cuida.dto.ReportResponse;
+import br.edu.ufcg.cuida.dto.ReportSummaryResponse;
 import br.edu.ufcg.cuida.dto.SupportToggleResponse;
 import br.edu.ufcg.cuida.dto.UpdateStatusRequest;
 import br.edu.ufcg.cuida.model.Campus;
@@ -57,6 +58,13 @@ public class ReportController {
             @AuthenticationPrincipal final AuthenticatedUser principal
     ) {
         return ResponseEntity.ok(reportService.listReports(campus, category, status, sortBy, principal.id()));
+    }
+
+    @GetMapping("/summary")
+    public ResponseEntity<ReportSummaryResponse> summary(
+            @RequestParam(required = false) final Campus campus
+    ) {
+        return ResponseEntity.ok(reportService.getSummary(campus));
     }
 
     @GetMapping("/similar")

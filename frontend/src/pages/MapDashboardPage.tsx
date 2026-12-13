@@ -16,11 +16,13 @@ import type {
   ReportCategoryCode,
   ReportItem,
   ReportStatusCode,
+  ReportSummary,
 } from '../types';
 import { FoliumMapFrame } from '../components/FoliumMapFrame';
 import { CampusGuideModal } from '../components/CampusGuideModal';
 import { StatusBadge } from '../components/StatusBadge';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { SummaryCards } from '../components/SummaryCards';
 import { CustomSelect } from '../components/CustomSelect';
 
 interface MapDashboardPageProps {
@@ -48,6 +50,10 @@ export function MapDashboardPage({
   const [mapHtml, setMapHtml] = useState<string | null>(null);
   const [loadingMap, setLoadingMap] = useState(true);
   const [mapError, setMapError] = useState<string | null>(null);
+
+  const [summary, setSummary] = useState<ReportSummary | null>(null);
+  const [loadingSummary, setLoadingSummary] = useState(true);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
 
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
   const [guideOpen, setGuideOpen] = useState(false);
@@ -98,6 +104,29 @@ export function MapDashboardPage({
       )
     : reports;
   const hasClearableFilters = Boolean(category || status || searchQuery.trim());
+
+  useEffect(() => {
+    let active = true;
+    setLoadingSummary(true);
+    setSummaryError(null);
+    api
+      .getReportsSummary(campus)
+      .then((data) => {
+        if (active) setSummary(data);
+      })
+      .catch((err: Error) => {
+        if (active) {
+          setSummary(null);
+          setSummaryError(err.message);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingSummary(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [campus, refreshSignal]);
 
   const handleToggleSupport = async (e: React.MouseEvent, reportId: number) => {
     e.stopPropagation();
@@ -152,6 +181,8 @@ export function MapDashboardPage({
           </button>
         </div>
       </div>
+
+      <SummaryCards summary={summary} loading={loadingSummary} error={summaryError} />
 
       {/* Barra de filtros */}
       <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">

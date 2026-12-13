@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import br.edu.ufcg.cuida.dto.CreateReportRequest;
 import br.edu.ufcg.cuida.dto.ReportDetailResponse;
 import br.edu.ufcg.cuida.dto.ReportResponse;
+import br.edu.ufcg.cuida.dto.ReportSummaryResponse;
 import br.edu.ufcg.cuida.dto.SupportToggleResponse;
 import br.edu.ufcg.cuida.dto.UpdateStatusRequest;
 import br.edu.ufcg.cuida.exception.BusinessException;
@@ -261,9 +262,59 @@ class ReportServiceTest {
     }
 
     @Test
+    void shouldAggregateSummaryCountsByStatusForCampus() {
+        when(reportRepository.countGroupedByStatus(Campus.CAMPINA_GRANDE)).thenReturn(List.of(
+                statusCount(ReportStatus.RECEBIDO, 4L),
+                statusCount(ReportStatus.EM_ANALISE, 2L),
+                statusCount(ReportStatus.ENCAMINHADO, 1L),
+                statusCount(ReportStatus.RESOLVIDO, 5L),
+                statusCount(ReportStatus.REJEITADO, 3L)
+        ));
+
+        final ReportSummaryResponse summary = reportService.getSummary(Campus.CAMPINA_GRANDE);
+
+        assertEquals(new ReportSummaryResponse(15L, 4L, 2L, 1L, 5L, 3L), summary);
+        verify(reportRepository).countGroupedByStatus(Campus.CAMPINA_GRANDE);
+    }
+
+    @Test
+    void shouldReturnZeroForMissingStatusesAndAcceptAllCampuses() {
+        when(reportRepository.countGroupedByStatus(null)).thenReturn(List.of(
+                statusCount(ReportStatus.RESOLVIDO, 7L)
+        ));
+
+        final ReportSummaryResponse summary = reportService.getSummary(null);
+
+        assertEquals(new ReportSummaryResponse(7L, 0L, 0L, 0L, 7L, 0L), summary);
+    }
+
+    @Test
+    void shouldReturnEmptySummaryWhenThereAreNoReports() {
+        when(reportRepository.countGroupedByStatus(Campus.SOUSA)).thenReturn(List.of());
+
+        final ReportSummaryResponse summary = reportService.getSummary(Campus.SOUSA);
+
+        assertEquals(new ReportSummaryResponse(0L, 0L, 0L, 0L, 0L, 0L), summary);
+    }
+
+    @Test
     void shouldThrowNotFoundForMissingReportDetail() {
         when(reportRepository.findById(999L)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> reportService.getReportDetail(999L, 1L));
+    }
+
+    private ReportSummaryResponse.StatusCount statusCount(final ReportStatus status, final Long total) {
+        return new ReportSummaryResponse.StatusCount() {
+            @Override
+            public ReportStatus getStatus() {
+                return status;
+            }
+
+            @Override
+            public Long getTotal() {
+                return total;
+            }
+        };
     }
 
     private CreateReportRequest baseCreateRequest() {
