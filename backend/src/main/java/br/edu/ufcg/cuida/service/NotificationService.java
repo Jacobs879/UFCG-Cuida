@@ -74,4 +74,9 @@ public class NotificationService {
         }
         notificationRepository.saveAll(notifications);
     }
+
+    @Transactional
+    public void deleteByReportId(final Long reportId) {
+        notificationRepository.deleteByReportId(reportId);
+    }
 }

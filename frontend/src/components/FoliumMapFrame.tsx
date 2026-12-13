@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 
 interface FoliumMapFrameProps {
@@ -7,7 +7,9 @@ interface FoliumMapFrameProps {
   error: string | null;
   heightClass?: string;
   onSelectReport?: (reportId: number) => void;
-  onPickLocation?: (lat: number, lng: number) => void;
+  onPickLocation?: (lat: number, lng: number, distanceMeters?: number) => void;
+  onPickOutOfBounds?: (distanceMeters: number, maxDistanceMeters: number) => void;
+  gpsTarget?: { lat: number; lng: number; nonce: number } | null;
   title: string;
 }
 
@@ -18,8 +20,12 @@ export function FoliumMapFrame({
   heightClass = 'h-[460px]',
   onSelectReport,
   onPickLocation,
+  onPickOutOfBounds,
+  gpsTarget,
   title,
 }: FoliumMapFrameProps) {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const data = event.data;
@@ -31,13 +37,32 @@ export function FoliumMapFrame({
         typeof data.lat === 'number' &&
         typeof data.lng === 'number'
       ) {
-        onPickLocation?.(data.lat, data.lng);
+        const dist = typeof data.distanceMeters === 'number' ? data.distanceMeters : undefined;
+        onPickLocation?.(data.lat, data.lng, dist);
+      } else if (
+        data.type === 'UFCG_CUIDA_PICK_OUT_OF_BOUNDS' &&
+        typeof data.distanceMeters === 'number'
+      ) {
+        const maxDist = typeof data.maxDistanceMeters === 'number' ? data.maxDistanceMeters : 100;
+        onPickOutOfBounds?.(data.distanceMeters, maxDist);
       }
     };
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [onSelectReport, onPickLocation]);
+  }, [onSelectReport, onPickLocation, onPickOutOfBounds]);
+
+  useEffect(() => {
+    if (!gpsTarget || !iframeRef.current?.contentWindow) return;
+    iframeRef.current.contentWindow.postMessage(
+      {
+        type: 'UFCG_CUIDA_SET_GPS_LOCATION',
+        lat: gpsTarget.lat,
+        lng: gpsTarget.lng,
+      },
+      '*'
+    );
+  }, [gpsTarget]);
 
   return (
     <div
@@ -63,6 +88,7 @@ export function FoliumMapFrame({
       ) : (
         html && (
           <iframe
+            ref={iframeRef}
             title={title}
             srcDoc={html}
             className="h-full w-full border-0"
