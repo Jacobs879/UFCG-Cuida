@@ -4,7 +4,7 @@ open modules/campus
 open modules/notification
 open modules/report
 open modules/status
-open modules/user  
+open modules/user
 open util/boolean
 
 -- Fatos (invariantes de negocio e LGPD)
@@ -71,6 +71,11 @@ fact StrictStatusWorkflow {
     }
 }
 
+-- RF-03: todo relato deve apontar para uma localizacao dentro do perimetro permitido (100 m) do campus
+fact ReportWithinCampusPerimeter {
+    all r: Report | r.campus in r.location.withinPerimeterOf
+}
+
 -- Predicado de simulacao de um cenario valido do sistema
 pred ShowValidSystem {
     some r1, r2: Report |
@@ -85,6 +90,7 @@ run ShowValidSystem for 4
 
 -- Predicado de simulacao enxuto para visualizacao limpa
 pred ShowSimpleSystem {
+    #Report = 1
     one r: Report |
         r.showFirstName = True and
         #r.history = 1 and
@@ -109,7 +115,7 @@ assert NoNotificationsWithoutHistory {
 assert ConcludedReportsWereAnalyzed {
     all r: Report | r.status in Resolvido + Rejeitado implies
         (some sc: r.history.elems | sc.newStatus = EmAnalise)
-}--
+}
 
 assert ResolvedAlwaysAnalyzed {
     all r: Report | r.status = Resolvido implies
@@ -125,10 +131,32 @@ assert ExactNotificationCount {
     #Notification = #StatusChange
 }
 
+assert AnonymousReportsNeverExposeName {
+    all r: Report | r.showFirstName = False implies no r.publicAuthor
+}
+
+assert AllReportsWithinCampusPerimeter {
+    all r: Report | r.campus in r.location.withinPerimeterOf
+}
+
+assert RegularUserCannotDeleteOthersReport {
+    all u: User, r: Report |
+        (u.role = UserRole and u != r.author) implies not CanDeleteReport[u, r]
+}
+
+assert OnlyAuthorCanMarkNotificationAsRead {
+    all u: User, n: Notification |
+        CanMarkAsRead[u, n] implies u = n.report.author
+}
+
 check RegularUsersNeverChangeStatus for 6
 check NoNotificationsWithoutHistory for 6
 check ConcludedReportsWereAnalyzed for 6
 check ResolvedAlwaysAnalyzed for 6
 check TerminalStatesAreFinal for 6
 check ExactNotificationCount for 6
+check AnonymousReportsNeverExposeName for 6
+check AllReportsWithinCampusPerimeter for 6
+check RegularUserCannotDeleteOthersReport for 6
+check OnlyAuthorCanMarkNotificationAsRead for 6
 
