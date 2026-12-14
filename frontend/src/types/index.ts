@@ -2,8 +2,10 @@ export type UserRole = 'USER' | 'TRIAGE';
 
 export type CampusCode =
   | 'CAMPINA_GRANDE'
+  | 'CAMPINA_GRANDE_CCBS'
   | 'CAJAZEIRAS'
   | 'SOUSA'
+  | 'SOUSA_CENTRO'
   | 'PATOS'
   | 'CUITE'
   | 'SUME'
@@ -87,6 +89,15 @@ export interface SupportToggleResult {
   reportId: number;
   supportCount: number;
   supportedByCurrentUser: boolean;
+}
+
+export interface ReportSummary {
+  total: number;
+  recebido: number;
+  emAnalise: number;
+  encaminhado: number;
+  resolvido: number;
+  rejeitado: number;
 }
 
 export interface NotificationItem {

@@ -31,21 +31,6 @@ public class MapController {
         this.mapProxyService = mapProxyService;
     }
 
-    @GetMapping(value = "/reports", produces = MediaType.TEXT_HTML_VALUE)
-    public ResponseEntity<String> renderReportsMap(
-            @RequestParam(required = false) final Campus campus,
-            @RequestParam(required = false) final ReportCategory category,
-            @RequestParam(required = false) final ReportStatus status,
-            @AuthenticationPrincipal final AuthenticatedUser principal
-    ) {
-        final List<ReportResponse> filtered = reportService.listReports(
-                campus, category, status, "recent", principal.id());
-        final String html = mapProxyService.renderReportsMap(campus, filtered);
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
-                .body(html);
-    }
-
     @GetMapping(value = "/picker", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> renderPickerMap(
             @RequestParam(required = false) final Campus campus,
@@ -53,6 +38,23 @@ public class MapController {
             @RequestParam(required = false) final Double lng
     ) {
         final String html = mapProxyService.renderPickerMap(campus, lat, lng);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
+                .body(html);
+    }
+
+    @GetMapping(value = "/reports", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> renderReportsMap(
+            @RequestParam(required = false) final Campus campus,
+            @RequestParam(required = false) final ReportCategory category,
+            @RequestParam(required = false) final ReportStatus status,
+            @RequestParam(required = false) final Double focusLat,
+            @RequestParam(required = false) final Double focusLng,
+            @AuthenticationPrincipal final AuthenticatedUser principal
+    ) {
+        final List<ReportResponse> filtered = reportService.listReports(
+                campus, category, status, "recent", principal.id());
+        final String html = mapProxyService.renderReportsMap(campus, filtered, focusLat, focusLng);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
                 .body(html);

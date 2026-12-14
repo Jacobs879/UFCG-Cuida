@@ -32,5 +32,6 @@ map-service/.pytest_cache/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+*.tsbuildinfo
 npm-debug.log*
 yarn-debug.log*
