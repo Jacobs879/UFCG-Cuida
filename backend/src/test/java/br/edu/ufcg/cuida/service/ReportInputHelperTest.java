@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import br.edu.ufcg.cuida.exception.BusinessException;
+import br.edu.ufcg.cuida.model.Campus;
 import org.junit.jupiter.api.Test;
 
 class ReportInputHelperTest {
@@ -43,5 +44,27 @@ class ReportInputHelperTest {
         assertTrue(helper.isWithinDuplicateRadius(-7.2145, -35.9088, -7.2145, -35.9088));
         assertTrue(helper.isWithinDuplicateRadius(-7.2145, -35.9088, -7.2155, -35.9088));
         assertFalse(helper.isWithinDuplicateRadius(-7.2145, -35.9088, -7.2156, -35.9088));
+    }
+
+    @Test
+    void shouldEnforce100MeterCampusPerimeterRule() {
+        assertEquals(0.0, helper.distanceToCampusPerimeterMeters(
+                Campus.CAMPINA_GRANDE, -7.2145, -35.9088), 0.01);
+        assertEquals(0.0, helper.distanceToCampusPerimeterMeters(
+                Campus.CAMPINA_GRANDE_CCBS, -7.21132, -35.91898), 0.01);
+        assertEquals(0.0, helper.distanceToCampusPerimeterMeters(
+                Campus.SOUSA_CENTRO, -6.762716, -38.228152), 0.01);
+
+        // ~55 m ao sul da borda da Sede -> permitido
+        helper.validateLocationWithinCampus(Campus.CAMPINA_GRANDE, -7.2176, -35.9088);
+
+        // ~210 m ao sul da borda da Sede -> rejeitado
+        final BusinessException ex = assertThrows(BusinessException.class,
+                () -> helper.validateLocationWithinCampus(Campus.CAMPINA_GRANDE, -7.2190, -35.9088));
+        assertTrue(ex.getMessage().contains("máximo 100 m"));
+
+        // Ponto na Sede nao pode ser marcado como pertencendo ao CCBS (~1 km de distancia)
+        assertThrows(BusinessException.class,
+                () -> helper.validateLocationWithinCampus(Campus.CAMPINA_GRANDE_CCBS, -7.2145, -35.9088));
     }
 }

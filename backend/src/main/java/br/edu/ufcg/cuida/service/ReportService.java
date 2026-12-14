@@ -3,6 +3,7 @@ package br.edu.ufcg.cuida.service;
 import br.edu.ufcg.cuida.dto.CreateReportRequest;
 import br.edu.ufcg.cuida.dto.ReportDetailResponse;
 import br.edu.ufcg.cuida.dto.ReportResponse;
+import br.edu.ufcg.cuida.dto.ReportSummaryResponse;
 import br.edu.ufcg.cuida.dto.StatusHistoryResponse;
 import br.edu.ufcg.cuida.dto.SupportToggleResponse;
 import br.edu.ufcg.cuida.dto.UpdateStatusRequest;
@@ -21,7 +22,6 @@ import br.edu.ufcg.cuida.repository.ReportStatusHistoryRepository;
 import br.edu.ufcg.cuida.repository.ReportSupportRepository;
 import br.edu.ufcg.cuida.repository.UserRepository;
 import br.edu.ufcg.cuida.security.AuthenticatedUser;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -67,6 +67,7 @@ public class ReportService {
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário autenticado não encontrado."));
 
         final String normalizedPhoto = inputHelper.validateAndNormalizePhoto(request.getPhotoData());
+        inputHelper.validateLocationWithinCampus(request.getCampus(), request.getLatitude(), request.getLongitude());
 
         final Report report = new Report();
         report.setTitle(request.getTitle().trim());
@@ -99,6 +100,14 @@ public class ReportService {
         return reports.stream()
                 .map(report -> toResponse(report, currentUserId, supportedIds))
                 .toList();
+    }
+
+    /**
+     * Contagens agregadas por situacao, opcionalmente filtradas por campus, sem dados pessoais.
+     */
+    @Transactional(readOnly = true)
+    public ReportSummaryResponse getSummary(final Campus campus) {
+        return ReportSummaryResponse.fromCounts(reportRepository.countGroupedByStatus(campus));
     }
 
     @Transactional(readOnly = true)
@@ -192,6 +201,22 @@ public class ReportService {
         return new SupportToggleResponse(report.getId(), report.getSupportCount(), supportedNow);
     }
 
+    @Transactional
+    public void deleteReport(final Long reportId, final AuthenticatedUser actor) {
+        final Report report = reportRepository.findById(reportId)
+                .orElseThrow(() -> new ResourceNotFoundException("Relato não encontrado."));
+        final boolean isAuthor = report.getAuthor().getId().equals(actor.id());
+        final boolean isTriage = actor.role() == UserRole.TRIAGE;
+        if (!isAuthor && !isTriage) {
+            throw new UnauthorizedActionException(
+                    "Apenas o autor do relato ou a equipe de triagem podem excluí-lo.");
+        }
+        notificationService.deleteByReportId(reportId);
+        supportRepository.deleteByReportId(reportId);
+        historyRepository.deleteByReportId(reportId);
+        reportRepository.delete(report);
+    }
+
     private void emitNotificationSafely(final Report report, final ReportStatus newStatus,
             final String institutionalResponse) {
         try {
@@ -206,7 +231,7 @@ public class ReportService {
         if (userId == null) {
             return Set.of();
         }
-        return new HashSet<>(supportRepository.findSupportedReportIdsByUserId(userId));
+        return Set.copyOf(supportRepository.findSupportedReportIdsByUserId(userId));
     }
 
     private ReportResponse toResponse(final Report report, final Long currentUserId, final Set<Long> supportedIds) {

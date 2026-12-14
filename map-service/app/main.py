@@ -24,6 +24,9 @@ class MapMarkerPayload(BaseModel):
 class RenderMapRequest(BaseModel):
     campus: str = "CAMPINA_GRANDE"
     reports: list[MapMarkerPayload] = []
+    focusLat: float | None = None
+    focusLng: float | None = None
+    focusZoom: int | None = None
 
 
 @app.get("/health")
@@ -36,6 +39,9 @@ def render_reports_map(payload: RenderMapRequest) -> HTMLResponse:
     rendered_html = build_reports_map(
         payload.campus,
         [report.model_dump() for report in payload.reports],
+        focus_lat=payload.focusLat,
+        focus_lng=payload.focusLng,
+        focus_zoom=payload.focusZoom,
     )
     return HTMLResponse(content=rendered_html)
 
