@@ -1,4 +1,4 @@
-# Especificação Formal em Alloy — UFCG Cuida
+# Especificação Formal em Alloy: UFCG Cuida
 
 O modelo formal do sistema **UFCG Cuida** representa a estrutura de domínio e os invariantes críticos de negócio e privacidade, utilizando lógica de primeira ordem e álgebra relacional no **Alloy Analyzer**.
 
