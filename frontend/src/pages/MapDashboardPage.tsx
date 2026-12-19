@@ -58,7 +58,7 @@ export function MapDashboardPage({
 
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map');
   const [guideOpen, setGuideOpen] = useState(false);
-  const [focus, setFocus] = useState<{ lat: number; lng: number } | null>(null);
+  const [focus, setFocus] = useState<{ reportId: number; lat: number; lng: number } | null>(null);
 
   const loadReports = useCallback(async () => {
     setLoadingReports(true);
@@ -68,7 +68,12 @@ export function MapDashboardPage({
 
     await api
       .listReports({ ...filterParams, sortBy })
-      .then(setReports)
+      .then((data) => {
+        setReports(data);
+        setFocus((prev) =>
+          prev && data.some((item) => item.id === prev.reportId) ? prev : null
+        );
+      })
       .catch((err: Error) => setReportsError(err.message))
       .finally(() => setLoadingReports(false));
   }, [campus, category, status, sortBy]);
@@ -111,7 +116,7 @@ export function MapDashboardPage({
 
   const handleFocusReport = (e: React.MouseEvent, report: ReportItem) => {
     e.stopPropagation();
-    setFocus({ lat: report.latitude, lng: report.longitude });
+    setFocus({ reportId: report.id, lat: report.latitude, lng: report.longitude });
     setMobileView('map');
   };
 

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { ExternalLink, Map, X } from 'lucide-react';
 import { CAMPUS_GUIDES } from '../data/campusGuides';
 import type { CampusCode } from '../types';
@@ -10,9 +11,9 @@ interface CampusGuideModalProps {
 export function CampusGuideModal({ campus, onClose }: CampusGuideModalProps) {
   const guide = CAMPUS_GUIDES[campus] ?? CAMPUS_GUIDES.CAMPINA_GRANDE;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 m-0 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
@@ -77,6 +78,7 @@ export function CampusGuideModal({ campus, onClose }: CampusGuideModalProps) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
